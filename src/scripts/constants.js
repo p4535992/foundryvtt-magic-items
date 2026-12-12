@@ -8,7 +8,7 @@ export const MODULE_ID = "magicitems";
 /** Display name used in application windows. */
 export const MODULE_TITLE = "Magic Items";
 /** Source version validated against the manifest. */
-export const MODULE_VERSION = "4.1.6";
+export const MODULE_VERSION = "14.0.0";
 /** Base path for resources served by this module. */
 export const MODULE_PATH = `modules/${MODULE_ID}`;
 

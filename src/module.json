@@ -2,7 +2,7 @@
   "id": "magicitems",
   "title": "Magic Items",
   "description": "Module that adds the ability to create magical items with spells or feats that belong to the item itself, such as staffs or magic wands, which will be automatically inherited from the character who owns the item.",
-  "version": "4.1.6",
+  "version": "14.0.0",
   "compatibility": {
     "minimum": "14",
     "verified": "14.371",
@@ -147,9 +147,16 @@
         }
       }
     ],
-    "requires": []
+    "requires": [],
+    "recommends": [
+      {
+        "id": "tidy5e-sheet",
+        "type": "module",
+        "reason": "The Magic Item tab is also registered as a Tidy 5e Sheets item tab."
+      }
+    ]
   },
-  "socket": true,
+  "socket": false,
   "library": false,
   "url": "https://github.com/PwQt/magic-items-2",
   "manifest": "https://github.com/PwQt/magic-items-2/releases/latest/download/module.json",

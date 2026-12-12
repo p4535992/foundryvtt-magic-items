@@ -1,4 +1,4 @@
-## [4.1.6] - 2026-12-12
+## [14.0.0] - 2026-12-12
 
 ### Added
 
@@ -11,6 +11,8 @@
 
 - Requires Foundry 14 (verified 14.371) and dnd5e 6.1.2; the build, packaging and quality gate follow the module template (`npm run check`).
 - Only two settings remain: `Hide Settings Tab From Players` (world) and `Debug` (client). Charges, recovery, destruction and the entry list are configured per item in the Magic Item tab.
+- Version numbering restarts at `14.0.0` to align the release tag with the Foundry 14 line; the 4.x history is preserved below.
+- README screenshots regenerated from the rebuilt UI, the actor sheet section documented as the "Additional Spells" list plus the item Activities tab, and a comparison table added for what the module provides over the base dnd5e system.
 
 ### Removed
 

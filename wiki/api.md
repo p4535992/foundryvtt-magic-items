@@ -37,7 +37,7 @@ Returns the serializable diagnostics of the current client:
 {
   id: "magicitems",
   title: "Magic Items",
-  version: "4.1.6",
+  version: "14.0.0",
   ready: true,
   status: "ready",
   socketActive: true,

@@ -1,6 +1,6 @@
 {
   "name": "magicitems",
-  "version": "4.1.6",
+  "version": "14.0.0",
   "description": "Module that adds the ability to create magical items with spells or feats that belong to the item itself, such as staffs or magic wands, which will be automatically inherited from the character who owns the item.",
   "private": true,
   "type": "module",

@@ -1,29 +1,36 @@
-# Module no longer in active development. Should you want to continue development, feel free to contact me via GitHub or Discord.
-
 # FoundryVTT - Magic Items
 
-![](https://img.shields.io/endpoint?url=https%3A%2F%2Ffoundryshields.com%2Fversion%3Fstyle%3Dflat%26url%3Dhttps%3A%2F%2Fgithub.com%2FPwQt%2Fmagic-items-2%2Freleases%2Flatest%2Fdownload%2Fmodule.json)
-![](https://img.shields.io/endpoint?url=https%3A%2F%2Ffoundryshields.com%2Fsystem%3FnameType%3Dfoundry%26showVersion%3D1%26style%3Dflat%26url%3Dhttps%3A%2F%2Fgithub.com%2FPwQt%2Fmagic-items-2%2Freleases%2Flatest%2Fdownload%2Fmodule.json)
-![](https://img.shields.io/badge/dynamic/json?label=Forge%20Installs&query=package.installs&suffix=%25&url=https%3A%2F%2Fforge-vtt.com%2Fapi%2Fbazaar%2Fpackage%2Fmagicitems&colorB=blueviolet)
+![GitHub issues](https://img.shields.io/github/issues-raw/p4535992/foundryvtt-magic-items-dnd5e?style=for-the-badge)
 
-![GitHub Release](https://img.shields.io/github/v/release/pwqt/magic-items-2)
-![GitHub Downloads (specific asset, latest release)](https://img.shields.io/github/downloads/pwqt/magic-items-2/latest/module.zip)
-![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/pwqt/magic-items-2/total)
+![Latest Release Download Count](https://img.shields.io/github/downloads/p4535992/foundryvtt-magic-items-dnd5e/latest/module.zip?color=2b82fc&label=DOWNLOADS&style=for-the-badge)
 
-This module for Foundry VTT and specific for the **DnD5e system**, adds the ability to create magical items with spells or feats that belong to the item itself, such as staffs or
-magic wands, which will be automatically inherited from the character who owns the item.
+[![Forge Installs](https://img.shields.io/badge/dynamic/json?label=Forge%20Installs&query=package.installs&suffix=%25&url=https%3A%2F%2Fforge-vtt.com%2Fapi%2Fbazaar%2Fpackage%2Fmagicitems&colorB=006400&style=for-the-badge)](https://forge-vtt.com/bazaar#package=magicitems)
+
+![Foundry Core Compatible Version](https://img.shields.io/badge/dynamic/json.svg?url=https%3A%2F%2Fraw.githubusercontent.com%2Fp4535992%2Ffoundryvtt-magic-items-dnd5e%2Fmain%2Fsrc%2Fmodule.json&label=Foundry%20Version&query=$.compatibility.verified&colorB=orange&style=for-the-badge)
+
+![Latest Version](https://img.shields.io/badge/dynamic/json.svg?url=https%3A%2F%2Fraw.githubusercontent.com%2Fp4535992%2Ffoundryvtt-magic-items-dnd5e%2Fmain%2Fsrc%2Fmodule.json&label=Latest%20Release&prefix=v&query=$.version&colorB=red&style=for-the-badge)
+
+[![Foundry Hub Endorsements](https://img.shields.io/endpoint?logoColor=white&url=https%3A%2F%2Fwww.foundryvtt-hub.com%2Fwp-json%2Fhubapi%2Fv1%2Fpackage%2Fmagicitems%2Fshield%2Fendorsements&style=for-the-badge)](https://www.foundryvtt-hub.com/package/magicitems/)
+
+![GitHub all releases](https://img.shields.io/github/downloads/p4535992/foundryvtt-magic-items-dnd5e/total?style=for-the-badge)
+
+[![Translation status](https://hosted.weblate.org/widget/magic-items/287x66-grey.png)](https://hosted.weblate.org/engage/magic-items/)
+
+[![JavaScript](https://img.shields.io/badge/source-JavaScript-f7df1e)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
+[![Foundry VTT](https://img.shields.io/badge/Foundry_VTT-v14_target-orange)](https://foundryvtt.com/api/v14/)
+[![Vite](https://img.shields.io/badge/build-Vite-646cff)](https://vite.dev/guide/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+### If you want to buy me a coffee [![alt-text](https://img.shields.io/badge/-Patreon-%23ff424d?style=for-the-badge)](https://www.patreon.com/p4535992)
+
+This module for Foundry VTT, specific to the **DnD5e system**, adds the ability to create magical items with spells or feats that belong to the item itself, such as staffs or magic
+wands, which will be automatically inherited from the character who owns the item.
 
 ---
 
 An official continuation of [Magic Items](https://gitlab.com/riccisi/foundryvtt-magic-items/).
 
 If you have an issue that requires quick contact, I've created a [Discord](https://discord.gg/58s7xnNC4j) community.
-
----
-
-If you wish to buy me a coffee, follow this link:
-
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/J3J6UHCX0)
 
 ## What it adds to the dnd5e system
 
@@ -54,17 +61,9 @@ Beyond the tab:
 - `ModuleApi` exposes `getStatus()`, `open()` and `openSettings()` to other modules; the only settings left are
   "Hide Settings Tab From Players" and debug logging.
 
-## D&D 4 Upgrade
-
-Last working version for D&D 4.x is [5.0.0-beta.2](https://github.com/PwQt/magic-items-2/releases/tag/5.0.0-beta.2)
-
 ## Translation
 
-You can now publicly help with translation on Weblate.
-
-<a href="https://hosted.weblate.org/engage/magic-items/">
-<img src="https://hosted.weblate.org/widget/magic-items/287x66-grey.png" alt="Translation status" />
-</a>
+You can publicly help with the translation of this module on [Weblate](https://hosted.weblate.org/engage/magic-items/).
 
 ## Installation
 
@@ -77,13 +76,13 @@ To install this module manually:
 1.  Inside the Foundry "Configuration and Setup" screen, click "Add-on Modules"
 2.  Click "Install Module"
 3.  In the "Manifest URL" field, paste the following url:
-    `https://github.com/PwQt/magic-items-2/releases/latest/download/module.json`
+    `https://github.com/p4535992/foundryvtt-magic-items-dnd5e/releases/latest/download/module.json`
 4.  Click 'Install' and wait for installation to complete
 5.  Don't forget to enable the module in game using the "Manage Module" button
 
 ## Usage Instructions
 
-1. Once activated, a new tab named 'Magic Item' will be available for each items of type 'weapon', 'equipment' or 'consumable'.
+1. Once activated, a new tab named 'Magic Item' will be available for items of type 'weapon', 'equipment', 'consumable', 'tool', 'backpack' and 'feat'.
 2. In this tab, you can drag spells from a compendium and configure its consumption which will be subtracted from the total number of charges each time the spell is used.
 3. It is also possible to configure the max number of charges, if they can be can be recharged and when, and if the item will be destroyed when the charges reach 0.
 
@@ -161,9 +160,9 @@ The module keeps only the settings that still change its behaviour:
 
 Charges, recovery, destruction and the entry list are configured per item in the Magic Item tab.
 
-## Api
+## API
 
-All informations about the api and the sheet integration can be found here [API](./wiki/api.md)
+All information about the API and the sheet integration can be found in [API](./wiki/api.md).
 
 ## Compatibility
 
@@ -174,8 +173,8 @@ The module targets Foundry VTT 14 and dnd5e 6.x and supports two sheet families 
 | Native dnd5e 6 item and actor sheets (`ItemSheet5e`, `ContainerSheet`, `ActorSheet5e`) |        ✔️         | The Magic Item tab is injected as an ApplicationV2 sheet part.                                       |
 | [Tidy 5e Sheets](https://github.com/kgar/foundry-vtt-tidy-5e-sheets/)                  |        ✔️         | Item tab registered through `registerItemTab` and `models.HandlebarsTab`; verified with Tidy 15.2.0. |
 
-Other sheet modules are not supported: legacy dnd5e sheets and third-party rewrites (for example the
-Compact DnDBeyond-like sheet) are out of scope for the dnd5e 6 rebuild.
+Other sheet modules are not supported: third-party rewrites of the dnd5e sheets (for example the Compact
+DnDBeyond-like sheet) are out of scope.
 
 ## Data model
 
@@ -194,12 +193,6 @@ lists them without touching activities created by hand in the native Activities 
 
 The bundled compendiums (`Magic Items`, `Magic Items: Item Feats`, `Magic Items: Item Tables`) use the same layout, so
 an imported item already exposes its entries as activities and its charges as native uses.
-
-### Upgrading from 4.x
-
-The rebuild does not migrate the previous flag payload: spells and feats are read from the item activities, and roll
-tables only from the array form of `flags.magicitems.tables`. Items configured for dnd5e 3/4 must be re-configured in
-the Magic Item tab.
 
 # Development
 
@@ -272,7 +265,7 @@ Node test suite, the production build and the distribution check.
 ## Known deviations from the template baseline
 
 - The runtime keeps its historical `magicitems` translation namespace, `flags.magicitems` document paths and
-  `.magicitems` CSS class names, so renaming the package does not rewrite that legacy content.
+  `.magicitems` CSS class names, so renaming the package does not rewrite that historical content.
 - `src/templates/magic-item-tab.hbs` is excluded from Prettier because it uses Handlebars mustache attributes that the
   configured HTML-based parser cannot read.
 - TypeDoc reports missing documentation as warnings instead of errors while the runtime is documented
@@ -285,7 +278,7 @@ Node test suite, the production build and the distribution check.
 
 ## Issues
 
-Any issues, bugs, or feature requests are always welcome to be reported directly to the [Issue Tracker](https://github.com/PwQt/magic-items-2/issues).
+Any issues, bugs, or feature requests are always welcome to be reported directly to the [Issue Tracker](https://github.com/p4535992/foundryvtt-magic-items-dnd5e/issues).
 
 ## License
 
@@ -296,3 +289,5 @@ This package is under an [MIT license](LICENSE) and the [Foundry Virtual Tableto
 This is a maintained version of Magic Items module, originally created by Simone.
 
 [Magic Items](https://gitlab.com/riccisi/foundryvtt-magic-items) is a module for Foundry VTT by Simone and is licensed under a [Creative Commons Attribution 4.0 International License](http://creativecommons.org/licenses/by/4.0/).
+
+This repository rewrites the module for Foundry VTT 14 and dnd5e 6 starting from [PwQt/magic-items-2](https://github.com/PwQt/magic-items-2).

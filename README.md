@@ -137,10 +137,10 @@ All informations about the api and the sheet integration can be found here [API]
 
 The module targets Foundry VTT 14 and dnd5e 6.x and supports two sheet families only:
 
-| **Sheet**                                                                              | **Compatibility** | **Additional information**                                            |
-| -------------------------------------------------------------------------------------- | :---------------: | --------------------------------------------------------------------- |
-| Native dnd5e 6 item and actor sheets (`ItemSheet5e`, `ContainerSheet`, `ActorSheet5e`) |        ✔️         | The Magic Item tab is injected as an ApplicationV2 sheet part.        |
-| [Tidy 5e Sheets](https://github.com/kgar/foundry-vtt-tidy-5e-sheets/)                  |        ✔️         | Registered through the Tidy 5e Sheets API when that module is active. |
+| **Sheet**                                                                              | **Compatibility** | **Additional information**                                                                           |
+| -------------------------------------------------------------------------------------- | :---------------: | ---------------------------------------------------------------------------------------------------- |
+| Native dnd5e 6 item and actor sheets (`ItemSheet5e`, `ContainerSheet`, `ActorSheet5e`) |        ✔️         | The Magic Item tab is injected as an ApplicationV2 sheet part.                                       |
+| [Tidy 5e Sheets](https://github.com/kgar/foundry-vtt-tidy-5e-sheets/)                  |        ✔️         | Item tab registered through `registerItemTab` and `models.HandlebarsTab`; verified with Tidy 15.2.0. |
 
 Other sheet modules are not supported: legacy dnd5e sheets and third-party rewrites (for example the
 Compact DnDBeyond-like sheet) are out of scope for the dnd5e 6 rebuild.

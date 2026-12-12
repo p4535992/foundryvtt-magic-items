@@ -88,6 +88,17 @@ const item = actor.items.getName("Staff of Power");
 await item.system.activities.getName("Fireball").use();
 ```
 
+## Sheet integration
+
+| Sheet                     | Integration                                                                                                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Native dnd5e 6 item sheet | `MagicItemTab.register()` adds the `magicitems` part and tab to `ItemSheet5e` and `ContainerSheet`; `renderItemSheet5e` wires the controls.                                     |
+| Tidy 5e Sheets            | `tidy5e-sheet.ready` registers the same template with `api.registerItemTab(new api.models.HandlebarsTab({...}))`; `isTidy5eItemSheet` keeps the native part out of Tidy sheets. |
+
+Both paths share `MagicItemTab.buildContext()`, so the template, the controls and the `enabled` condition behave
+identically. Tidy renders a sheet through `ApplicationV2`, which also emits `renderItemSheet5e` for its subclasses,
+hence the explicit Tidy check before injecting the native part.
+
 ## Removed in the dnd5e 6 rebuild
 
 The previous macro helpers (`actor`, `roll`, `magicItemAttack`, `magicItemAttackFast`,

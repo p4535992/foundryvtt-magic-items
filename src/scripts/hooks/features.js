@@ -25,8 +25,8 @@ function registerTidyHooks() {
         title: game.i18n.localize(translationKey("TabLabel")),
         tabId: MODULE_ID,
         path: `${MODULE_PATH}/templates/magic-item-tab.hbs`,
-        enabled: (context) => MagicItem.supports(context?.item) && MagicItem.isAllowed(),
-        getData: (context) => MagicItemTab.buildContext(context?.item),
+        enabled: (context) => MagicItem.supports(context?.item ?? context?.document) && MagicItem.isAllowed(),
+        getData: (context) => MagicItemTab.buildContext(context?.item ?? context?.document),
         onRender(params) {
           const section = (params.tabContentsElement ?? params.element)?.querySelector(".magicitems-content");
           if (!section) return;

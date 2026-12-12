@@ -106,5 +106,3 @@ The previous macro helpers (`actor`, `roll`, `magicItemAttack`, `magicItemAttack
 `execActorLongRest`) and the `migration` namespace were removed together with the legacy runtime.
 Entries are native activities, so they are used from the item sheet, from the Activities tab or
 from the actor spellbook, and the charges are the native item uses recharged by dnd5e.
-
-share the same pending render.

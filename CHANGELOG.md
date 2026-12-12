@@ -1,3 +1,24 @@
+## [4.1.6] - 2026-12-12
+
+### Added
+
+- Magic Item tab on the native dnd5e 6 item sheet (`ItemSheet5e` part and tab, `ContainerSheet` support) and on Tidy 5e Sheets through `api.models.HandlebarsTab`; both paths share `MagicItemTab.buildContext()` and were verified with Tidy 5e Sheets 15.2.0 on Foundry 14.371 and dnd5e 6.1.2.
+- Entries are native item activities (`flags.magicitems.entry` and `flags.magicitems.sourceUuid`) and charges are the native item uses, so casting, recovery and destruction run through dnd5e.
+- `ModuleApi` with `whenReady`, `ready`, `status`, `error`, `getStatus()`, `open()` and `openSettings()`, plus the native Foundry 14 query service with explicit authorization and `QUERY_USER` checks.
+- Rebuilt `Magic Items`, `Magic Items: Item Feats` and `Magic Items: Item Tables` compendiums carrying activities, uses and document links.
+
+### Changed
+
+- Requires Foundry 14 (verified 14.371) and dnd5e 6.1.2; the build, packaging and quality gate follow the module template (`npm run check`).
+- Only two settings remain: `Hide Settings Tab From Players` (world) and `Debug` (client). Charges, recovery, destruction and the entry list are configured per item in the Magic Item tab.
+
+### Removed
+
+- The legacy runtime (22 scripts and 6 templates) and the macro helpers `actor`, `roll`, `magicItemAttack`, `magicItemAttackFast`, `magicItemMultipleSpellsTrinket`, `magicItemMultipleSpellsWeapon`, `execActorShortRest`, `execActorLongRest` together with the `migration` namespace.
+- The socketlib dependency: the module uses Foundry native queries.
+
+## Previous releases
+
 ### 4.2.5
 
 #### Bugfixes

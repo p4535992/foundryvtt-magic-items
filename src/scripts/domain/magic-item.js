@@ -8,6 +8,7 @@
  */
 
 import { MODULE_ID, translationKey } from "../constants.js";
+import { logger } from "../logger.js";
 import { buildCastActivity, buildFeatActivities } from "./activity-builder.js";
 
 /** Item types that can carry magic item configuration. */
@@ -23,7 +24,7 @@ const DEFAULT_FLAGS = Object.freeze({
   destroyCheck: "d1",
   destroyDC: 0,
   destroyFlavorText: "",
-  tables: {},
+  tables: [],
 });
 
 /** Localization keys of the available entry sortings. */
@@ -86,11 +87,39 @@ export class MagicItem {
   }
 
   /**
+   * Ensure a physical magic item carries the `mgc` property.
+   *
+   * dnd5e only lists the cast activities of an item in the actor spellbook, and only keeps them
+   * usable, while `system.magicAvailable` is true, which for physical items requires `mgc`.
+   * @param {object} item The item document being created or updated.
+   * @param {object} [changes] The update data, mutated in place; omitted while creating.
+   * @returns {void}
+   */
+  static ensureMagical(item, changes) {
+    const enabled = changes
+      ? (foundry.utils.getProperty(changes, `flags.${MODULE_ID}.enabled`) ?? item.flags?.[MODULE_ID]?.enabled)
+      : item.flags?.[MODULE_ID]?.enabled;
+    if (!enabled) return;
+
+    const properties = item.system?.properties;
+    if (!(properties instanceof Set) || !item.system.validProperties?.has?.("mgc")) return;
+
+    const incoming = changes ? foundry.utils.getProperty(changes, "system.properties") : null;
+    const next = new Set(incoming instanceof Set ? incoming : (incoming ?? properties));
+    if (next.has("mgc")) return;
+
+    next.add("mgc");
+    const value = Array.from(next);
+    if (changes) foundry.utils.setProperty(changes, "system.properties", value);
+    else item.updateSource({ "system.properties": value });
+  }
+
+  /**
    * Stored configuration merged over the defaults.
    * @returns {object}
    */
   get flags() {
-    return foundry.utils.mergeObject({ ...DEFAULT_FLAGS }, this.item.getFlag(MODULE_ID) ?? {}, { inplace: false });
+    return foundry.utils.mergeObject({ ...DEFAULT_FLAGS }, this.item.flags?.[MODULE_ID] ?? {}, { inplace: false });
   }
 
   /**
@@ -142,6 +171,15 @@ export class MagicItem {
   }
 
   /**
+   * Roll table entries stored in the module flag.
+   * @returns {object[]}
+   */
+  get tables() {
+    const tables = this.flags.tables;
+    return Array.isArray(tables) ? tables : [];
+  }
+
+  /**
    * Activities flagged as magic item entries.
    * @returns {object[]}
    */
@@ -169,10 +207,10 @@ export class MagicItem {
       }))
       .sort((a, b) => (a.level ?? 0) - (b.level ?? 0) || a.name.localeCompare(b.name, game.i18n.lang));
 
-    const tables = Object.entries(this.flags.tables ?? {}).map(([uuid, table]) => ({
-      id: uuid,
+    const tables = this.tables.map((table) => ({
+      id: table.uuid,
       kind: "table",
-      name: table.name ?? uuid,
+      name: table.name ?? table.uuid,
       img: table.img ?? "icons/svg/d20-black.svg",
       level: null,
       cost: String(table.cost ?? "1"),
@@ -190,7 +228,7 @@ export class MagicItem {
    * @returns {boolean}
    */
   hasSource(uuid) {
-    if (Object.hasOwn(this.flags.tables ?? {}, uuid)) return true;
+    if (this.tables.some((table) => table.uuid === uuid)) return true;
     return this.activities.some((activity) => activity.flags?.[MODULE_ID]?.sourceUuid === uuid);
   }
 
@@ -238,8 +276,8 @@ export class MagicItem {
    */
   async addTable(table) {
     if (this.hasSource(table.uuid)) return false;
-    const tables = { ...(this.flags.tables ?? {}) };
-    tables[table.uuid] = { name: table.name, img: table.img, usage: "u3", cost: "1" };
+    const tables = [...this.tables];
+    tables.push({ uuid: table.uuid, name: table.name, img: table.img, usage: "u3", cost: "1" });
     await this.item.update({ [`flags.${MODULE_ID}.tables`]: tables });
     return true;
   }
@@ -254,8 +292,7 @@ export class MagicItem {
       await this.item.deleteActivity(entry.id);
       return;
     }
-    const tables = { ...(this.flags.tables ?? {}) };
-    delete tables[entry.id];
+    const tables = this.tables.filter((table) => table.uuid !== entry.id);
     await this.item.update({ [`flags.${MODULE_ID}.tables`]: tables });
   }
 
@@ -267,9 +304,7 @@ export class MagicItem {
    */
   async setEntryCost(entry, cost) {
     if (entry.kind === "table") {
-      const tables = { ...(this.flags.tables ?? {}) };
-      if (!tables[entry.id]) return;
-      tables[entry.id] = { ...tables[entry.id], cost: String(cost) };
+      const tables = this.tables.map((table) => (table.uuid === entry.id ? { ...table, cost: String(cost) } : table));
       await this.item.update({ [`flags.${MODULE_ID}.tables`]: tables });
       return;
     }
@@ -297,9 +332,7 @@ export class MagicItem {
    */
   async setTableUsage(entry, usage) {
     if (entry.kind !== "table") return;
-    const tables = { ...(this.flags.tables ?? {}) };
-    if (!tables[entry.id]) return;
-    tables[entry.id] = { ...tables[entry.id], usage };
+    const tables = this.tables.map((table) => (table.uuid === entry.id ? { ...table, usage } : table));
     await this.item.update({ [`flags.${MODULE_ID}.tables`]: tables });
   }
 
@@ -316,13 +349,130 @@ export class MagicItem {
   }
 
   /**
-   * Use an entry activity.
+   * Use an entry: run its activity or draw from its roll table.
    * @param {object} entry The entry returned by {@link MagicItem#entries}.
    * @returns {Promise<void>}
    */
   async use(entry) {
-    if (entry.kind !== "activity") return;
+    if (entry.kind === "table") {
+      await this.useTable(entry);
+      return;
+    }
     await this.item.system.activities.get(entry.id)?.use();
+  }
+
+  /**
+   * Draw from a roll table entry, spending its charges and using the drawn items.
+   * @param {object} entry The entry returned by {@link MagicItem#entries}.
+   * @returns {Promise<void>}
+   */
+  async useTable(entry) {
+    const table = await fromUuid(entry.id);
+    if (!table) {
+      logger.warn(`The roll table ${entry.id} of ${this.item.name} could not be resolved.`);
+      return;
+    }
+
+    const cost = Math.max(Number(entry.cost) || 0, 0);
+    if (!(await this.#confirmCharges(cost, entry))) return;
+
+    const { results = [] } = (await table.draw({ displayChat: true })) ?? {};
+    for (const result of results) {
+      if (result.type !== "document" || !result.documentUuid) continue;
+      const document = await fromUuid(result.documentUuid);
+      if (document?.documentName === "Item") await this.#useDrawnItem(document);
+    }
+
+    if (cost > 0) {
+      await this.changeCharges(-cost);
+      await this.checkDestruction();
+    }
+  }
+
+  /**
+   * Ask for confirmation when an entry costs more charges than the item has left.
+   * @param {number} cost Charges consumed by the entry.
+   * @param {object} entry The entry being used.
+   * @returns {Promise<boolean>} Whether the usage should proceed.
+   */
+  async #confirmCharges(cost, entry) {
+    const uses = this.item.system?.uses;
+    if (!uses || cost <= 0 || Number(uses.value ?? 0) >= cost) return true;
+
+    const message = game.i18n.localize(translationKey("SheetNoChargesMessage"));
+    return foundry.applications.api.DialogV2.confirm({
+      window: { title: game.i18n.localize(translationKey("SheetDialogTitle")) },
+      content: `<p><b>${this.item.name}</b> ${message} <b>${entry.name}</b></p>`,
+      yes: { label: game.i18n.localize(translationKey("SheetDialogUseAnyway")) },
+      no: { label: game.i18n.localize(translationKey("SheetDialogClose")) },
+      modal: true,
+      rejectClose: false,
+    });
+  }
+
+  /**
+   * Create a drawn item on the owning actor and use it.
+   * @param {object} document The item drawn from the roll table.
+   * @returns {Promise<void>}
+   */
+  async #useDrawnItem(document) {
+    const actor = this.item.actor;
+    if (!actor) return;
+
+    const data = document.toObject();
+    delete data._id;
+    const [item] = await actor.createEmbeddedDocuments("Item", [data]);
+    await item?.use();
+  }
+
+  /**
+   * Roll the destruction check when the last charge was spent.
+   * @returns {Promise<boolean>} Whether the item was destroyed.
+   */
+  async checkDestruction() {
+    const flags = this.flags;
+    const uses = this.item.system?.uses;
+    if (!flags.destroy || !uses || Number(uses.value ?? 0) > 0) return false;
+    if (!this.item.parent?.items?.has(this.item.id)) return false;
+
+    const check = flags.destroyCheck ?? "d1";
+    if (check === "d2" || check === "d3") {
+      const roll = await new Roll("1d20").evaluate();
+      const destroyed = check === "d2" ? roll.total === 1 : roll.total <= Number(flags.destroyDC ?? 0);
+      const outcome = destroyed ? "MagicItemDestroyCheckFailure" : "MagicItemDestroyCheckSuccess";
+      await roll.toMessage({
+        flavor: `<b>${this.item.name}</b> ${game.i18n.localize(translationKey("MagicItemDestroyCheck"))} - ${game.i18n.localize(translationKey(outcome))}`,
+        speaker: ChatMessage.getSpeaker({ actor: this.item.actor }),
+      });
+      if (!destroyed) return false;
+    }
+
+    await this.#destroy();
+    return true;
+  }
+
+  /**
+   * Destroy one copy of the item and announce it in chat.
+   * @returns {Promise<void>}
+   */
+  async #destroy() {
+    const item = this.item;
+    const actor = item.actor;
+    const quantity = Number(foundry.utils.getProperty(item, "system.quantity") ?? 1);
+    const flavor = this.flags.destroyFlavorText || game.i18n.localize(translationKey("MagicItemDestroy"));
+
+    if (actor && quantity > 1) {
+      await actor.updateEmbeddedDocuments("Item", [
+        { _id: item.id, "system.quantity": quantity - 1, "system.uses.spent": 0 },
+      ]);
+    } else if (actor) {
+      await actor.deleteEmbeddedDocuments("Item", [item.id]);
+    }
+
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `<b>${item.name}</b> ${flavor}`,
+    });
   }
 
   /**

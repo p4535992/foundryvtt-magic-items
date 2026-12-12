@@ -1,176 +1,99 @@
-### :information_source: This section is very much `under development`
+# Magic Items API
 
-The api is reachable from the variable `game.modules.get('magicitems').api` or from the socket libary `socketLib` on the variable `game.modules.get('magicitems').socket` if present and active.
-
-The migration APIs should be reachable under variable `game.modules.get('magicitems').migration`.
-
-**NOTE:** For retrocompatibility the API is still reachable on the `MagicItems`/ `window.MagicItems` global variable.
-
-**Note on the execution of the macro:** executes Macro command, giving speaker, actor, token, character, and event constants. This is recognized as the macro itself. Pass an event as the first argument. Is the same concept used from [Item Macro](https://github.com/Foundry-Workshop/Item-Macro/), but without the item, also the main reference is not the item, but the actor, we used the actor set as character by default or the first owned actor by the user, same concept of [Item Piles](https://github.com/fantasycalendar/FoundryVTT-ItemPiles). The macro is launched under as a asynchronus call so `await` command are good.
-
-So when you set up to run a macro with this module these arguments are already "setted":`
-
-- **speaker**: The chat message speaker referenced to the actor.
-- **actor**: The actor reference.
-- **token**: The token (if present on the current scene), referenced to the actor.
-- **character**: The character is the actor reference to the one setted to the specific player (cannot be the same of the actor reference).
-- **event**: The javascript event passed from the module to the macro.
-- **args**: Additional arguments passed from the module to the macro.
-
-## API - src/scripts/api-legacy.js
-
-### actor(id) ⇒ <code>Actor</code>
-
-Method for retrieve the cached actor info by id
-
-**Returns**: <code>Actor</code> - Return actor
-
-| Param | Type                | Description                            | Note |
-| ----- | ------------------- | -------------------------------------- | ---- |
-| id    | <code>string</code> | The id to the actor cached to retrieve |      |
-
-**Basic Example**:
+The module exposes one API object and one native query service. Both become available when the
+module announces readiness:
 
 ```js
-await game.modules.get("magicitems").api.actor("Actor.zsuisiww");
+Hooks.once("magicitems.ready", (api) => {
+    console.log(api.getStatus());
+});
 ```
 
----
+## Access
 
-### roll(magicItemName, innerChildMagicItemName) ⇒ <code>void</code>
+| Entry point                             | Description                                                               |
+| --------------------------------------- | ------------------------------------------------------------------------- |
+| `game.modules.get("magicitems").api`    | Public API of the module.                                                 |
+| `game.modules.get("magicitems").socket` | Native query service, replaced with the runtime service after `ready`.    |
+| `MagicItems` / `window.MagicItems`      | Alias of the same API object, kept for macros written for older releases. |
 
-Roll a inner child magic item from a specific parent magic item
+## ModuleApi
 
-**Returns**: <code>void</code> - Return nothing
+### `whenReady`
 
-| Param                   | Type                | Description                                    | Note |
-| ----------------------- | ------------------- | ---------------------------------------------- | ---- |
-| magicItemName           | <code>string</code> | The name of the parent magic item to use       |      |
-| innerChildMagicItemName | <code>string</code> | The name of the inner child magic item to roll |      |
+Promise resolved with the API instance once initialization completed, rejected with the startup
+error when a lifecycle stage failed.
 
-**Basic Example**:
+### `ready`, `status`, `error`
+
+`ready` is `true` only after the `ready` stage completed, `status` is one of `initializing`,
+`ready` or `failed`, and `error` holds the startup failure, if any.
+
+### `getStatus()`
+
+Returns the serializable diagnostics of the current client:
 
 ```js
-await game.modules.get("magicitems").api.roll("Amulet of Fire", "Burning Hands");
+{
+  id: "magicitems",
+  title: "Magic Items",
+  version: "4.1.6",
+  ready: true,
+  status: "ready",
+  socketActive: true,
+  socketProvider: "foundry"
+}
 ```
 
----
+### `open()` / `openSettings()`
 
-### magicItemAttack(item) ⇒ <code>void</code>
+Render the module settings window and resolve with the rendered application. Concurrent calls
 
-Setup Magic item like you normally would by creating a spell called with all the damage details in the spell as detailed on the weapon.
+## Query service
 
-Also checkes for Item Attunement and gives you a choice if you want to spend a charge or not.
+`game.modules.get("magicitems").socket` sends native Foundry queries to the selected clients:
 
-**Returns**: <code>void</code> - Return nothing
+| Method                                               | Recipients                           |
+| ---------------------------------------------------- | ------------------------------------ |
+| `executeAsGM(action, payload, options)`              | The primary active GM.               |
+| `executeAsUser(action, userId, payload, options)`    | One user.                            |
+| `executeForUsers(action, userIds, payload, options)` | The listed users.                    |
+| `executeForEveryone(action, payload, options)`       | Every connected user.                |
+| `executeForOthers(action, payload, options)`         | Every connected user but the caller. |
 
-| Param | Type                          | Description          | Note |
-| ----- | ----------------------------- | -------------------- | ---- |
-| item  | <code>Item/string/UUID</code> | The Item object/UUID |      |
-
-**Basic Example**:
+The built-in `getStatus` action returns the `getStatus()` payload of the receiving client:
 
 ```js
-await game.modules.get("magicitems").api.magicItemAttack("HPtsPc3OhBZNO7fr");
+const status = await game.modules.get("magicitems").socket.executeAsGM("getStatus");
 ```
 
----
+## Item data model
 
-### magicItemAttackFast(item) ⇒ <code>void</code>
+Magic item entries are native dnd5e activities, so macros read and use them through the item
+document instead of a module-specific cache:
 
-Setup Magic item like you normally would by creating a spell called with all the damage details in the spell as detailed on the weapon.
+| Data                                | Location                                                                                                                          |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Spell entry                         | `system.activities.<id>` of type `cast`, carrying `spell.uuid`, `spell.spellbook` and `consumption.targets[0].type = "itemUses"`. |
+| Feat entry                          | The feat's own activities cloned onto the item with the same `itemUses` consumption.                                              |
+| Roll table entry                    | `flags.magicitems.tables`, an array of `{uuid, name, img, usage, cost}`.                                                          |
+| Charges                             | `system.uses.max`, `system.uses.spent` and `system.uses.recovery`.                                                                |
+| Activation, sorting and destruction | `flags.magicitems.enabled`, `equipped`, `attuned`, `sorting`, `destroy`, `destroyCheck`, `destroyDC`, `destroyFlavorText`.        |
 
-The same method like <code>magicItemAttack</code>, without checking for Attunement, just executing the action.
-
-**Returns**: <code>void</code> - Return nothing
-
-| Param | Type                          | Description          | Note |
-| ----- | ----------------------------- | -------------------- | ---- |
-| item  | <code>Item/string/UUID</code> | The Item object/UUID |      |
-
-**Basic Example**:
+Entries created through the tab carry `flags.magicitems.entry` and `flags.magicitems.sourceUuid`,
+which is how the tab lists them without touching activities created by hand.
 
 ```js
-await game.modules.get("magicitems").api.magicItemAttackFast("HPtsPc3OhBZNO7fr");
+const item = actor.items.getName("Staff of Power");
+await item.system.activities.getName("Fireball").use();
 ```
 
----
+## Removed in the dnd5e 6 rebuild
 
-### magicItemMultipleSpellsTrinket(item) ⇒ <code>void</code>
+The previous macro helpers (`actor`, `roll`, `magicItemAttack`, `magicItemAttackFast`,
+`magicItemMultipleSpellsTrinket`, `magicItemMultipleSpellsWeapon`, `execActorShortRest`,
+`execActorLongRest`) and the `migration` namespace were removed together with the legacy runtime.
+Entries are native activities, so they are used from the item sheet, from the Activities tab or
+from the actor spellbook, and the charges are the native item uses recharged by dnd5e.
 
-Setup Magic item like you normally would by creating a spell called with all the damage details in the spell as detailed on the weapon.
-
-**Returns**: <code>void</code> - Return nothing
-
-| Param | Type                          | Description          | Note |
-| ----- | ----------------------------- | -------------------- | ---- |
-| item  | <code>Item/string/UUID</code> | The Item object/UUID |      |
-
-**Basic Example**:
-
-```js
-await game.modules.get("magicitems").api.magicItemMultipleSpellsTrinket("HPtsPc3OhBZNO7fr");
-```
-
----
-
-### magicItemMultipleSpellsWeapon(item, runAsItemMacro) ⇒ <code>void</code>
-
-If there are multiple spells on said item, you can use this macro. Just enter the name of the item.
-
-**Returns**: <code>void</code> - Return nothing
-
-| Param          | Type                          | Description                                                               | Note |
-| -------------- | ----------------------------- | ------------------------------------------------------------------------- | ---- |
-| item           | <code>Item/string/UUID</code> | The Item object/UUID                                                      |      |
-| runAsItemMacro | boolean                       | Run as a item macro with the command `game.dnd5e.rollItemMacro(itemName)` |      |
-
-**Basic Example**:
-
-```js
-await game.modules.get("magicitems").api.magicItemMultipleSpellsWeapon("HPtsPc3OhBZNO7fr", true);
-```
-
----
-
-### execActorShortRest(actor, isNewDay) ⇒ <code>void</code>
-
-Method handling a short-rest action for magic items for an actor.
-
-**Returns**: <code>void</code> - Return nothing
-
-| Param    | Type                           | Description                                         | Note |
-| -------- | ------------------------------ | --------------------------------------------------- | ---- |
-| actor    | <code>Actor/string/UUID</code> | The actor data to use for retrieve the Actor object |      |
-| isNewDay | <code>Boolean</code>           | Boolean value if the rest contains "New Day" param  |      |
-
-**Basic Example**:
-
-```js
-await game.modules.get("magicitems").api.execActorShortRest("Actor.ZV4Lqx6nZhcxGlN0", false);
-```
-
----
-
-### execActorLongRest(actor, isNewDay) ⇒ <code>void</code>
-
-Method handling a short-rest action for magic items for an actor.
-
-**Returns**: <code>void</code> - Return nothing
-
-| Param    | Type                           | Description                                         | Note |
-| -------- | ------------------------------ | --------------------------------------------------- | ---- |
-| actor    | <code>Actor/string/UUID</code> | The actor data to use for retrieve the Actor object |      |
-| isNewDay | <code>Boolean</code>           | Boolean value if the rest contains "New Day" param  |      |
-
-**Basic Example**:
-
-```js
-await game.modules.get("magicitems").api.execActorLongRest("Actor.ZV4Lqx6nZhcxGlN0", false);
-```
-
----
-
-## MIGRATION - src/scripts/migration.js
-
-### TODO
+share the same pending render.

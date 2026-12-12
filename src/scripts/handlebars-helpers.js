@@ -1,5 +1,5 @@
 /**
- * Register namespaced and legacy template helpers.
+ * Register the namespaced template helpers.
  * @module
  */
 
@@ -30,14 +30,4 @@ export class HandlebarsHelpers {
     );
     Handlebars.registerHelper(scoped);
   }
-}
-
-/**
- * Register the unqualified helpers used by the Magic Items templates.
- * @returns {void}
- */
-export function registerLegacyHelpers() {
-  Handlebars.registerHelper("enabled", (value) => (value ? "" : "disabled"));
-  Handlebars.registerHelper("formatString", (toFormat, variables = {}) => game.i18n.format(toFormat, variables));
-  Handlebars.registerHelper("object", ({ hash }) => hash);
 }

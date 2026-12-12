@@ -3,19 +3,14 @@
  * @module
  */
 
-import CONSTANTS, { MODULE_ID, translationKey } from "./constants.js";
+import { MODULE_ID, translationKey } from "./constants.js";
 import { registerResetMenu } from "./settings-reset.js";
 import { configureLogging } from "./logger.js";
 
 /** Module-scoped settings keys for diagnostics and world configuration. */
 export const SETTING_KEYS = Object.freeze({
   debug: "debug",
-  identifiedOnly: "identifiedOnly",
   hideFromPlayers: "hideFromPlayers",
-  welcomeMessage: "welcomeMessage",
-  scaleSpellDamage: "scaleSpellDamage",
-  showLeftChargesChatMessage: "showLeftChargesChatMessage",
-  optionDisplayMainSheetItems: "optionDisplayMainSheetItems",
 });
 
 /**
@@ -60,61 +55,12 @@ function addIssueTrackerLink(_app, element) {
  * @returns {void}
  */
 export function registerSettings() {
-  game.settings.register(MODULE_ID, SETTING_KEYS.identifiedOnly, {
-    name: translationKey("SettingIdentifiedOnly"),
-    hint: translationKey("SettingIdentifiedOnlyHint"),
-    scope: "world",
-    type: Boolean,
-    default: true,
-    config: true,
-  });
-
   game.settings.register(MODULE_ID, SETTING_KEYS.hideFromPlayers, {
     name: translationKey("SettingHideFromPlayers"),
     hint: translationKey("SettingHideFromPlayersHint"),
     scope: "world",
     type: Boolean,
     default: false,
-    config: true,
-  });
-
-  game.settings.register(MODULE_ID, SETTING_KEYS.welcomeMessage, {
-    name: "welcomeMessage",
-    scope: "world",
-    type: Boolean,
-    default: true,
-    config: false,
-  });
-
-  game.settings.register(MODULE_ID, SETTING_KEYS.scaleSpellDamage, {
-    name: translationKey("SettingScaleSpellDamage"),
-    hint: translationKey("SettingScaleSpellDamageHint"),
-    scope: "world",
-    type: Boolean,
-    default: false,
-    config: true,
-  });
-
-  game.settings.register(MODULE_ID, SETTING_KEYS.showLeftChargesChatMessage, {
-    name: translationKey("SettingShowLeftChargesInChat"),
-    hint: translationKey("SettingShowLeftChargesInChatHint"),
-    scope: "world",
-    type: Boolean,
-    default: true,
-    config: true,
-  });
-
-  game.settings.register(MODULE_ID, SETTING_KEYS.optionDisplayMainSheetItems, {
-    name: translationKey("SettingDisplayMainSheetItem"),
-    hint: translationKey("SettingDisplayMainSheetItemHint"),
-    scope: "client",
-    type: Number,
-    default: CONSTANTS.DISPLAY_OPTIONS.BOTTOM,
-    requiresReload: true,
-    choices: {
-      [CONSTANTS.DISPLAY_OPTIONS.BOTTOM]: translationKey("SettingDisplayMainSheetItemBottom"),
-      [CONSTANTS.DISPLAY_OPTIONS.TOP]: translationKey("SettingDisplayMainSheetItemTop"),
-    },
     config: true,
   });
 

@@ -175,10 +175,9 @@ test("the actual runtime builds for a new identity while preserving the legacy M
   assert.ok(javascript.includes(newId));
   assert.ok(javascript.includes(newTitle));
   assert.ok(javascript.includes("templates/module-settings.hbs"));
-  // The Magic Items runtime keeps its historical `magicitems` translation namespace, flag scope and
-  // CSS class names, so renaming the package does not rewrite that legacy content.
+  // The Magic Items runtime keeps its historical `.magicitems` CSS class names, so renaming the
+  // package does not rewrite that legacy content.
   assert.ok(stylesheet.includes(`.${originalManifest.id}`));
-  assert.ok(javascript.includes(`${originalManifest.id}.`));
   for (const [filename, bytes] of originals) {
     if (["module.json", "scripts/constants.js"].includes(filename)) continue;
     assert.deepEqual(await fs.readFile(path.join(copiedSource, filename)), bytes, filename);

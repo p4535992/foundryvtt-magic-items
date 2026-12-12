@@ -29,17 +29,6 @@ export function registerModuleApi(api) {
 }
 
 /**
- * Expose the migration helpers on the installed module record.
- * @param {typeof import("./migration.js").migration} migration
- * @returns {ModuleRecord}
- */
-export function registerModuleMigration(migration) {
-  const module = getModule();
-  module.migration = migration;
-  return module;
-}
-
-/**
  * Expose the runtime socket while preserving the serialized boolean flag. Return the restoration callback.
  * @param {typeof import("./socket/module-socket.js").moduleSocket} socket
  * @returns {() => void}

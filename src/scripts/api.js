@@ -5,7 +5,6 @@
 
 /** @import { LifecycleStatus, ModuleStatus, SettingsView } from "./types.js" */
 
-import { legacyApi } from "./api-legacy.js";
 import { getModuleVersion, MODULE_ID, MODULE_TITLE } from "./constants.js";
 import { moduleSocket } from "./socket/module-socket.js";
 
@@ -164,9 +163,6 @@ export class ModuleApi {
     this.#rejectReady(this.#error);
   }
 }
-
-// The historical API methods stay available on the same object exposed as `game.modules.get(id).api`.
-Object.assign(ModuleApi.prototype, legacyApi);
 
 let settingsApplication;
 

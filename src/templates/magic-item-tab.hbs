@@ -106,12 +106,10 @@
             {{selectOptions ../tableUsages selected=usage}}
           </select>
           {{/if}}
-          {{#if (eq kind "activity")}}
           <button type="button" class="unbutton" data-action="magicitems-use"
                   data-tooltip="{{localize 'magicitems.SheetEntryUse'}}">
             <i class="fa-solid fa-dice-d20"></i>
           </button>
-          {{/if}}
           <button type="button" class="unbutton" data-action="magicitems-remove"
                   data-tooltip="{{localize 'magicitems.SheetEntryRemove'}}">
             <i class="fa-solid fa-trash"></i>

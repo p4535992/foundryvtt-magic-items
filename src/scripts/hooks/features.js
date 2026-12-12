@@ -1,218 +1,96 @@
 /**
- * Bind the Magic Items runtime to actors, sheets and item documents.
+ * Bind the Magic Items runtime to item sheets and to the Tidy 5e Sheets item tab.
  * @module
  */
 
-import CONSTANTS, { MODULE_ID, MODULE_PATH, translationKey } from "../constants.js";
+import { MODULE_ID, MODULE_PATH, translationKey } from "../constants.js";
 import { MagicItem } from "../domain/magic-item.js";
-import { MagicItemActor } from "../magic-item-actor.js";
-import { MagicItemSheet } from "../magic-item-sheet.js";
 import { MagicItemTab } from "../features/magic-items/tab.js";
-import { migration } from "../migration.js";
 
 /** Tidy 5e Sheets API captured when the module announces readiness. */
 let tidyApi;
 
 /**
- * Register the Tidy 5e Sheets tab and the character/NPC content injections.
+ * Register the Magic Item tab on Tidy 5e Sheets item sheets.
+ *
+ * The sheet part registered by `MagicItemTab` only reaches the dnd5e item sheets, so Tidy item
+ * sheets receive the same template through the Tidy API.
  * @returns {void}
  */
 function registerTidyHooks() {
   Hooks.once("tidy5e-sheet.ready", (api) => {
     tidyApi = api;
+    api.registerItemTab(
+      new api.models.HandlebarsTab({
+        title: game.i18n.localize(translationKey("TabLabel")),
+        tabId: MODULE_ID,
+        path: `${MODULE_PATH}/templates/magic-item-tab.hbs`,
+        enabled: (context) => MagicItem.supports(context?.item) && MagicItem.isAllowed(),
+        getData: (context) => MagicItemTab.buildContext(context?.item),
+        onRender(params) {
+          const section = (params.tabContentsElement ?? params.element)?.querySelector(".magicitems-content");
+          if (!section) return;
 
-    const magicItemsTab = new api.models.HandlebarsTab({
-      title: game.i18n.localize(translationKey("TabLabel")),
-      tabId: MODULE_ID,
-      path: `${MODULE_PATH}/templates/magic-item-tab.hbs`,
-      enabled: (data) => MagicItem.supports(data.item) && MagicItem.isAllowed(),
-      getData: (data) => MagicItemTab.buildContext(data.item),
-      onRender(params) {
-        const section = params.element.querySelector(".magicitems-content");
-        if (!section) return;
+          const item = params.app?.document ?? params.data?.item;
+          if (!MagicItem.supports(item)) return;
+          if (params.app?.isEditable === false) {
+            MagicItemTab.disableInputs(section);
+            return;
+          }
 
-        if (params.data.editable) {
           MagicItemTab.activateListeners({
             section,
-            magicItem: new MagicItem(params.data.item),
+            magicItem: new MagicItem(item),
             refresh: () => params.app?.render?.(),
           });
-        } else {
-          MagicItemTab.disableInputs(section);
-        }
-      },
-    });
-    api.registerItemTab(magicItemsTab);
-
-    api.registerActorContent(
-      new api.models.HandlebarsContent({
-        path: `${MODULE_PATH}/templates/magic-item-spell-sheet.html`,
-        injectParams: {
-          position: "afterbegin",
-          selector: `[data-tab-contents-for="${api.constants.TAB_ID_CHARACTER_SPELLBOOK}"] .scroll-container`,
-        },
-        enabled(data) {
-          const magicItemActor = MagicItemActor.get(data.actor.id);
-          if (!magicItemActor) return false;
-          // Required for Tidy to have accurate item data
-          magicItemActor.buildItems();
-          return ["character", "npc"].includes(data.actor.type) && magicItemActor.hasItemsSpells();
-        },
-        getData(data) {
-          return MagicItemActor.get(data.actor.id);
         },
       }),
     );
-
-    const npcAbilitiesTabContainerSelector = `[data-tidy-sheet-part="${api.constants.SHEET_PARTS.NPC_ABILITIES_CONTAINER}"]`;
-    const characterFeaturesContainerSelector = `[data-tab-contents-for="${api.constants.TAB_ID_CHARACTER_FEATURES}"] [data-tidy-sheet-part="${api.constants.SHEET_PARTS.ITEMS_CONTAINER}"]`;
-    const magicItemFeatureTargetSelector = [npcAbilitiesTabContainerSelector, characterFeaturesContainerSelector].join(
-      ", ",
-    );
-    api.registerActorContent(
-      new api.models.HandlebarsContent({
-        path: `${MODULE_PATH}/templates/magic-item-feat-sheet.html`,
-        injectParams: {
-          position: "afterbegin",
-          selector: magicItemFeatureTargetSelector,
-        },
-        enabled(data) {
-          const magicItemActor = MagicItemActor.get(data.actor.id);
-          if (!magicItemActor) return false;
-          // Required for Tidy to have accurate item data
-          magicItemActor.buildItems();
-          return ["character", "npc"].includes(data.actor.type) && magicItemActor.hasItemsFeats();
-        },
-        getData(data) {
-          return MagicItemActor.get(data.actor.id);
-        },
-      }),
-    );
-  });
-
-  // Wire Tidy events and register iterated, data-dependent content
-  Hooks.on("tidy5e-sheet.renderActorSheet", (app, element, data) => {
-    const magicItemActor = MagicItemActor.get(data.actor.id);
-    const html = $(element);
-    if (!magicItemActor) return;
-
-    magicItemActor.items
-      .filter((item) => item.visible)
-      .forEach((item) => {
-        const itemEl = html.find(
-          `[data-tidy-sheet-part="${tidyApi.constants.SHEET_PARTS.ITEM_TABLE_ROW}"][data-item-id="${item.id}"]`,
-        );
-        const itemNameContainer = itemEl.find(`[data-tidy-sheet-part=${tidyApi.constants.SHEET_PARTS.ITEM_NAME}]`);
-        const iconHtml = tidyApi.useHandlebarsRendering(CONSTANTS.HTML.MAGIC_ITEM_ICON);
-        itemNameContainer.append(iconHtml);
-      });
-
-    MagicItemSheet.handleEvents(html, magicItemActor);
   });
 }
 
 /**
- * Register the default dnd5e sheet bindings.
+ * Wire the Magic Item tab of the native dnd5e item sheets.
  * @returns {void}
  */
 function registerSheetHooks() {
-  Hooks.on(`renderItemSheet5e`, (app, element) => {
+  Hooks.on("renderItemSheet5e", (app, element) => {
     if (tidyApi?.isTidy5eItemSheet(app)) return;
     MagicItemTab.onRender(app, element);
   });
-
-  Hooks.on(`renderActorSheet5eCharacter`, (app, html, data) => {
-    if (tidyApi?.isTidy5eCharacterSheet(app)) return;
-    MagicItemSheet.bind(app, html, data);
-  });
-
-  Hooks.on(`renderActorSheet5eNPC`, (app, html, data) => {
-    if (tidyApi?.isTidy5eNpcSheet(app)) return;
-    MagicItemSheet.bind(app, html, data);
-  });
 }
 
 /**
- * Register the hotbar macro created by dragging a magic item entry.
+ * Keep the `mgc` property aligned with the magic item flag.
  * @returns {void}
  */
-function registerHotbarHook() {
-  Hooks.on("hotbarDrop", async (bar, data, slot) => {
-    if (data.type !== "MagicItem") return;
-    const command = `MagicItems.roll("${data.magicItemName}","${data.itemName}");`;
-    let macro = game.macros.find((m) => m.name === data.name && m.command === command);
-    if (!macro) {
-      macro = await Macro.create(
-        {
-          name: data.name,
-          type: "script",
-          img: data.img,
-          command: command,
-          flags: { "dnd5e.itemMacro": true },
-        },
-        { displaySheet: false },
-      );
-    }
-    game.user.assignHotbarMacro(macro, slot);
-
-    return false;
-  });
+function registerMagicPropertyHooks() {
+  Hooks.on("preCreateItem", (item) => MagicItem.ensureMagical(item));
+  Hooks.on("preUpdateItem", (item, changes) => MagicItem.ensureMagical(item, changes));
 }
 
 /**
- * Register the item document hooks that keep the runtime in sync.
+ * Run the destruction check when a magic item activity spends its last charge.
  * @returns {void}
  */
-function registerItemHooks() {
-  Hooks.on("createItem", async (item) => {
-    if (!item.actor) return;
-    const actor = item.actor;
-    const miActor = MagicItemActor.get(actor.id);
-    if (miActor && miActor.listening && miActor.actor.id === actor.id) {
-      await migration.updateFlagScopeMagicItem(item);
-      await miActor.buildItems();
-    }
-  });
+function registerDestructionHooks() {
+  Hooks.on("dnd5e.postUseActivity", (activity) => {
+    const item = activity?.item;
+    if (!item?.actor) return;
 
-  Hooks.on("updateItem", async (item) => {
-    if (!item.actor) return;
-    const actor = item.actor;
-    const miActor = MagicItemActor.get(actor.id);
-    if (miActor && item.flags[MODULE_ID]?.internal) {
-      const miItem = miActor.magicItem(item.id);
-      if (miItem) {
-        await miItem.updateInternalCharges(item.flags[MODULE_ID]?.internal, item);
-        miItem.rechargeableLabel = miItem.getRechargeableLabel();
-        miItem.update();
-      }
-    }
-    if (miActor && miActor.listening && miActor.actor.id === actor.id) {
-      setTimeout(miActor.buildItems.bind(miActor), 500);
-    }
-  });
+    // Cast activities run through the cached spell, which links back to the owning item.
+    const cached = Boolean(item.getFlag("dnd5e", "cachedFor"));
+    const owner = cached ? item.system?.linkedActivity?.item : item;
+    if (!owner) return;
 
-  Hooks.on("deleteItem", async (item) => {
-    if (!item.actor) return;
-    const actor = item.actor;
-    const miActor = MagicItemActor.get(actor.id);
-    if (miActor && miActor.listening && miActor.actor.id === actor.id) {
-      await miActor.buildItems();
-    }
-  });
-}
+    const magicItem = new MagicItem(owner);
+    if (!magicItem.enabled) return;
 
-/**
- * Register the hooks that bind newly created actors and tokens.
- * @returns {void}
- */
-function registerActorHooks() {
-  Hooks.once("createActor", (actor) => {
-    if (actor.permission >= 2) MagicItemActor.bind(actor);
-  });
+    const source = cached ? item.system.linkedActivity : activity;
+    const targets = source?.consumption?.targets ?? [];
+    if (!Array.from(targets).some((target) => target.type === "itemUses")) return;
 
-  Hooks.once("createToken", (token) => {
-    const actor = token.actor;
-    if (actor.permission >= 2) MagicItemActor.bind(actor);
+    void magicItem.checkDestruction();
   });
 }
 
@@ -221,9 +99,8 @@ function registerActorHooks() {
  * @returns {void}
  */
 export function registerFeatureHooks() {
-  registerActorHooks();
   registerTidyHooks();
   registerSheetHooks();
-  registerHotbarHook();
-  registerItemHooks();
+  registerMagicPropertyHooks();
+  registerDestructionHooks();
 }

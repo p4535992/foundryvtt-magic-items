@@ -140,10 +140,14 @@ export class MagicItemTab {
         if (entry) await magicItem.use(entry);
         return;
       }
+      if (action === "magicitems-charges") {
+        await magicItem.changeCharges(Number(button.dataset.amount ?? 1));
+        render();
+        return;
+      }
       if (!entry) return;
       if (action === "magicitems-remove") await magicItem.removeEntry(entry);
       else if (action === "magicitems-spellbook") await magicItem.toggleSpellbook(entry);
-      else if (action === "magicitems-charges") await magicItem.changeCharges(Number(button.dataset.amount ?? 1));
       else return;
 
       render();

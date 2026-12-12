@@ -118,7 +118,16 @@ a set of inherited spells/feats divided by item will be displayed after his owne
 
 From here you can cast spells or use feats provided by the items and monitor the consumption/recharges.
 
-You can move the Display of the Spells/Feats up to the top of the sheet in settings.
+## Settings
+
+The module keeps only the settings that still change its behaviour:
+
+| Setting                        | Scope  | Purpose                                          |
+| ------------------------------ | ------ | ------------------------------------------------ |
+| Hide Settings Tab From Players | World  | Hide the Magic Item tab from players.            |
+| Debug                          | Client | Write module diagnostics to the browser console. |
+
+Charges, recovery, destruction and the entry list are configured per item in the Magic Item tab.
 
 ## Api
 
@@ -144,7 +153,7 @@ Magic item entries are native dnd5e activities, not module-specific flag arrays:
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | Spell entry                         | `system.activities.<id>` of type `cast`, carrying `spell.uuid`, `spell.spellbook` and `consumption.targets[0].type = "itemUses"`. |
 | Feat entry                          | The feat's own activities cloned onto the item with the same `itemUses` consumption.                                              |
-| Roll table entry                    | `flags.magicitems.tables.<uuid>`.                                                                                                 |
+| Roll table entry                    | `flags.magicitems.tables`, an array of `{uuid, name, img, usage, cost}`.                                                          |
 | Charges                             | `system.uses.max`, `system.uses.spent` and `system.uses.recovery`.                                                                |
 | Activation, sorting and destruction | `flags.magicitems.enabled`, `equipped`, `attuned`, `sorting`, `destroy`, `destroyCheck`, `destroyDC`, `destroyFlavorText`.        |
 
@@ -153,6 +162,12 @@ lists them without touching activities created by hand in the native Activities 
 
 The bundled compendiums (`Magic Items`, `Magic Items: Item Feats`, `Magic Items: Item Tables`) use the same layout, so
 an imported item already exposes its entries as activities and its charges as native uses.
+
+### Upgrading from 4.x
+
+The rebuild does not migrate the previous flag payload: spells and feats are read from the item activities, and roll
+tables only from the array form of `flags.magicitems.tables`. Items configured for dnd5e 3/4 must be re-configured in
+the Magic Item tab.
 
 # Development
 
@@ -175,7 +190,7 @@ npm install
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `src/module.js`          | Runtime entry point loaded by Foundry.                                        |
 | `src/module.json`        | Module manifest; its `id` and `version` drive the build and the package name. |
-| `src/scripts/`           | Flat JavaScript sources, hooks, applications, socket and legacy runtime.      |
+| `src/scripts/`           | Flat JavaScript sources, hooks, applications, socket and domain model.        |
 | `src/lang/`              | Localization files; the build replaces the `__MODULE_ID__` root namespace.    |
 | `src/templates/`         | Handlebars templates copied into the distribution.                            |
 | `src/styles/module.scss` | Single stylesheet entry compiled to `styles/module.css`.                      |
@@ -228,7 +243,7 @@ Node test suite, the production build and the distribution check.
   `.magicitems` CSS class names, so renaming the package does not rewrite that legacy content.
 - `src/templates/magic-item-tab.hbs` is excluded from Prettier because it uses Handlebars mustache attributes that the
   configured HTML-based parser cannot read.
-- TypeDoc reports missing documentation as warnings instead of errors while the inherited runtime is documented
+- TypeDoc reports missing documentation as warnings instead of errors while the runtime is documented
   incrementally.
 - Source files under `src/` follow the template's lowercase-with-hyphens rule; the language files keep Foundry locale
   identifiers such as `pt-BR.json` and `zh_SIMPLIFIED.json` because `src/module.json` and the Foundry language picker

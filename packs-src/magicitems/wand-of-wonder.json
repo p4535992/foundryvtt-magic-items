@@ -51,14 +51,15 @@
       "destroyCheck": "d2",
       "destroyDC": 0,
       "destroyFlavorText": "reaches 0 charges: it crumbles into ashes and is destroyed.",
-      "tables": {
-        "Compendium.magicitems.magicitem-tables.RollTable.5AolWCkenYgnjg4O": {
+      "tables": [
+        {
+          "uuid": "Compendium.magicitems.magicitem-tables.RollTable.5AolWCkenYgnjg4O",
           "name": "Wand of Wonder Effects",
           "img": "icons/weapons/staves/staff-skull-brown.webp",
           "usage": "u1",
           "cost": "1"
         }
-      }
+      ]
     }
   },
   "img": "icons/weapons/staves/staff-skull-brown.webp",

@@ -66,7 +66,6 @@ export default [
       ".vite-cache/**",
       "coverage/**",
       ".test-tmp/**",
-      "src/scripts/lib/libwrapper-shim.js",
     ],
   },
   js.configs.recommended,

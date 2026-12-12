@@ -3,18 +3,15 @@
  * @module
  */
 
-import "./support/foundry-globals.js";
-
-import { HandlebarsHelpers } from "../src/scripts/handlebars-helpers.js";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { HandlebarsHelpers } from "../src/scripts/handlebars-helpers.js";
 import { ModuleApi, moduleApi } from "../src/scripts/api.js";
 import { onInit } from "../src/scripts/hooks/init.js";
 import { onSetup } from "../src/scripts/hooks/setup.js";
 import { onReady } from "../src/scripts/hooks/ready.js";
 import { MODULE_ID, MODULE_PATH, MODULE_TITLE, translationKey } from "../src/scripts/constants.js";
 import { moduleSocket } from "../src/scripts/socket/module-socket.js";
-import { getLibWrapper, LibWrapperFallback } from "../src/scripts/lib/libwrapper-shim.js";
 import { configureLogging, reportError } from "../src/scripts/logger.js";
 
 function createApiController(openApplication) {
@@ -95,15 +92,7 @@ test("lifecycle exposes the public API and active socket after services are read
   assert.ok(installedModule.api instanceof ModuleApi);
   assert.deepEqual(
     registered.map(({ namespace, key }) => ({ namespace, key })),
-    [
-      "identifiedOnly",
-      "hideFromPlayers",
-      "welcomeMessage",
-      "scaleSpellDamage",
-      "showLeftChargesChatMessage",
-      "optionDisplayMainSheetItems",
-      "debug",
-    ].map((key) => ({ namespace: MODULE_ID, key })),
+    ["hideFromPlayers", "debug"].map((key) => ({ namespace: MODULE_ID, key })),
   );
   assert.equal(typeof renderHooks.get("renderSettingsConfig"), "function");
   assert.deepEqual(reads, []);
@@ -318,84 +307,6 @@ test("the settings application manages the real client debug setting", async (t)
   }
   assert.equal(refreshed.enabled, true);
   assert.equal(refreshed.labels.toggle, translationKey("Application.DisableDebug"));
-});
-
-test("the fallback preserves method context, arguments, return values, and an inherited method", (t) => {
-  const prototype = {
-    multiply(value) {
-      return this.factor * value;
-    },
-  };
-  const target = Object.assign(Object.create(prototype), { factor: 3 });
-  globalThis.__moduleTemplateTest = target;
-  t.after(() => {
-    delete globalThis.__moduleTemplateTest;
-  });
-
-  LibWrapperFallback.register(
-    "test",
-    "__moduleTemplateTest.multiply",
-    function (wrapped, value) {
-      assert.equal(this, target);
-      return wrapped(value + 1) + 2;
-    },
-    "WRAPPER",
-  );
-
-  assert.equal(target.multiply(2), 11);
-  assert.equal(prototype.multiply.call({ factor: 2 }, 2), 4);
-});
-
-test("the fallback handles a quoted getter and setter without altering the other accessor", (t) => {
-  const target = {
-    value: 2,
-    get ["sample.value"]() {
-      return this.value;
-    },
-    set ["sample.value"](value) {
-      this.value = value;
-    },
-  };
-  globalThis.__moduleTemplateTest = target;
-  t.after(() => {
-    delete globalThis.__moduleTemplateTest;
-  });
-
-  LibWrapperFallback.register(
-    "test",
-    "__moduleTemplateTest['sample.value']",
-    function (wrapped) {
-      return wrapped() * 2;
-    },
-    "WRAPPER",
-  );
-  LibWrapperFallback.register(
-    "test",
-    '__moduleTemplateTest["sample.value"]#set',
-    function (wrapped, value) {
-      return wrapped(value + 1);
-    },
-    "WRAPPER",
-  );
-
-  target["sample.value"] = 4;
-  assert.equal(target.value, 5);
-  assert.equal(target["sample.value"], 10);
-  assert.throws(() => LibWrapperFallback.register("test", "__moduleTemplateTest.missing", () => {}), /missing/);
-});
-
-test("real libWrapper is preferred without creating a fallback registration", (t) => {
-  const previous = globalThis.libWrapper;
-  const real = { is_fallback: false, register() {} };
-  globalThis.libWrapper = real;
-  t.after(() => {
-    if (previous === undefined) delete globalThis.libWrapper;
-    else globalThis.libWrapper = previous;
-  });
-
-  assert.equal(getLibWrapper(), real);
-  delete globalThis.libWrapper;
-  assert.equal(getLibWrapper(), LibWrapperFallback);
 });
 
 test("template helpers use the module namespace and preserve existing registrations", (t) => {

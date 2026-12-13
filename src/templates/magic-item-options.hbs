@@ -37,6 +37,7 @@
     </fieldset>
 
     {{#if entry.isSpell}}
+    {{#if supportsChallenge}}
     <fieldset>
         <legend>{{localize "magicitems.EntryOptionsChallenge"}}</legend>
         <div class="form-group">
@@ -67,7 +68,9 @@
         </div>
     </fieldset>
     {{/if}}
+    {{/if}}
 
+    {{#if supportsScaling}}
     <fieldset>
         <legend>{{localize "magicitems.EntryOptionsScaling"}}</legend>
         <div class="form-group">
@@ -79,4 +82,5 @@
             </div>
         </div>
     </fieldset>
+    {{/if}}
 </div>

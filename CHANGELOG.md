@@ -14,6 +14,12 @@
 - The runtime hooks follow the profile: Tidy 5e Sheets and the `mgc` alignment are registered only on dnd5e, and the embedded-copy hooks only on the activity engine.
 - The API, the actor wrapper and the tab resolve their configuration object through `createMagicItem()`, so `ModuleApi#item()`, `actor()` and `items()` work on every supported system.
 
+### Fixed
+
+- Using a stored PF2e entry that points to a compendium document no longer throws: PF2e refuses to build a chat card for an item no actor owns, so the entry posts its description with the owning actor as speaker.
+- Magic item entries now work on Black Flag: the system names the "spend one use of this item" consumption target `item` (dnd5e calls it `itemUses`), keeps the Cast data model in `system.spell` with `circle` and numeric `challenge` values, and has no `Item#createActivity`, `Item#updateActivity`, `Item#deleteActivity` or `Activity#use`, so creation, updates, deletion, activation and the destruction hook now go through the system profile.
+- Black Flag never spends the uses of the item a Cast activity belongs to, so `MagicItem#use()` spends the charges of a cast entry itself and runs the destruction check; the per-entry options dialog hides the attack and save override and the consumption scaling, which Black Flag stores as numeric modifiers and by amount.
+
 ## [14.0.0] - 2026-12-12
 
 ### Added

@@ -40,6 +40,8 @@ function entryOptionsContext(entry) {
     recoveryPeriods: config.recoveryPeriods ?? {},
     abilities: config.abilities ?? [],
     scalingModes: config.scalingModes ?? [],
+    supportsChallenge: Boolean(config.supportsChallenge),
+    supportsScaling: Boolean(config.supportsScaling),
   };
 }
 

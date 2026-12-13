@@ -62,10 +62,17 @@ function registerMagicPropertyHooks() {
  * @returns {void}
  */
 function registerDestructionHooks() {
-  const hook = getSystemProfile()?.hooks.afterUse;
-  if (!hook) return;
+  const profile = getSystemProfile();
+  const hooks = profile?.hooks.afterUse ?? [];
+  if (!hooks.length) return;
+  const consumptionType = profile?.consumptionType ?? "itemUses";
 
-  Hooks.on(hook, (activity) => {
+  /**
+   * Check the destruction of the magic item that owns the used activity.
+   * @param {object} activity The activity that was used.
+   * @returns {void}
+   */
+  function checkOwner(activity) {
     const item = activity?.item;
     if (!item?.actor) return;
 
@@ -79,10 +86,12 @@ function registerDestructionHooks() {
 
     const source = linked ?? activity;
     const targets = source?.consumption?.targets ?? [];
-    if (!Array.from(targets).some((target) => target.type === "itemUses")) return;
+    if (!Array.from(targets).some((target) => target.type === consumptionType)) return;
 
     void magicItem.checkDestruction();
-  });
+  }
+
+  for (const hook of hooks) Hooks.on(hook, checkOwner);
 }
 
 /**

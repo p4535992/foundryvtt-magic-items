@@ -48,6 +48,10 @@ receive the tab and which hooks fire when an entry is used.
 `mgc` alignment, the actor spellbook filter and the embedded copies are dnd5e-only: Black Flag has no `mgc` property and
 no spellbook context hook, and PF2e keeps the spell inside the item, so it needs no external reference to protect.
 
+On Black Flag a Cast activity delegates to the cached spell and never spends the uses of the item it belongs to, so the
+module spends the charges of a cast entry itself and runs the destruction check; the per-entry options dialog hides the
+attack and save override and the consumption scaling, because Black Flag stores numeric modifiers and scales by amount.
+
 ## What it adds to the dnd5e system
 
 dnd5e 6 can already cast spells and use feats from an item: a `cast` activity with an `itemUses` consumption
@@ -245,11 +249,11 @@ All information about the API and the sheet integration can be found in [API](./
 
 The module targets Foundry VTT 14 and the following game systems:
 
-| **System**                                                   | **Compatibility** | **Additional information**                                                                                                                                 |
-| ------------------------------------------------------------ | :---------------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [dnd5e](https://foundryvtt.com/packages/dnd5e) 6.x           |        ✔️         | Verified with dnd5e 6.1.2. Native item and actor sheets plus Tidy 5e Sheets.                                                                               |
-| [Black Flag](https://foundryvtt.com/packages/black-flag) 3.x |        ✔️         | Verified with Black Flag 3.0.079 on Foundry 14.371. Same activity engine as dnd5e 6, so the tab behaves the same; no `mgc` property and no spellbook hook. |
-| [Pathfinder 2e](https://foundryvtt.com/packages/pf2e) 8.x    |        ✔️         | Verified with PF2e 8.7.2 on Foundry 14.371. Entries map onto the native embedded spell of a consumable and onto `system.uses`.                             |
+| **System**                                                   | **Compatibility** | **Additional information**                                                                                                                                                                                                            |
+| ------------------------------------------------------------ | :---------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [dnd5e](https://foundryvtt.com/packages/dnd5e) 6.x           |        ✔️         | Verified with dnd5e 6.1.2. Native item and actor sheets plus Tidy 5e Sheets.                                                                                                                                                          |
+| [Black Flag](https://foundryvtt.com/packages/black-flag) 3.x |        ✔️         | Verified with Black Flag 3.0.079 on Foundry 14.371. Same activity engine as dnd5e 6, so the tab behaves the same; the module spends the charges of a cast entry, and the attack/save override and the consumption scaling are hidden. |
+| [Pathfinder 2e](https://foundryvtt.com/packages/pf2e) 8.x    |        ✔️         | Verified with PF2e 8.7.2 on Foundry 14.371. Entries map onto the native embedded spell of a consumable and onto `system.uses`.                                                                                                        |
 
 Sheet families:
 

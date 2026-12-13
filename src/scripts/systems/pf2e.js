@@ -63,6 +63,8 @@ export const pf2eSystem = Object.freeze({
       scalingModes: [],
       saveLabel: game.i18n.localize(translationKey("SheetSave")),
       supportsDetach: false,
+      supportsChallenge: false,
+      supportsScaling: false,
     };
   },
 
@@ -74,8 +76,29 @@ export const pf2eSystem = Object.freeze({
     return [];
   },
 
-  /** Hooks fired by the system. */
-  hooks: Object.freeze({ afterUse: null, spellbook: null }),
+  /** PF2e has no activities, so it fires no activity hook. */
+  hooks: Object.freeze({ afterUse: [], spellbook: null }),
+
+  /** PF2e has no activities, so it has no consumption target type. */
+  consumptionType: null,
+
+  /**
+   * PF2e has no activities, so entry data is never adapted.
+   * @param {object} data Activity data built by the module.
+   * @returns {object}
+   */
+  prepareActivity(data) {
+    return data;
+  },
+
+  /**
+   * PF2e has no activities; the PF2e domain class runs the native consumable instead.
+   * @returns {Promise<void>}
+   */
+  async useActivity() {},
+
+  /** PF2e has no activities, so it never spends charges on a Cast activity. */
+  consumesCast: false,
 
   /**
    * PF2e has no part-context hook; the tab builds its own context.

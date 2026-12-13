@@ -708,9 +708,34 @@ export class Pf2eMagicItem {
       logger.warn(`The entry ${entry.name} of ${this.item.name} could not be resolved.`);
       return;
     }
-    await document.toMessage?.();
+    await this.#postEntry(document);
 
     if (cost > 0) await this.changeCharges(-cost);
+  }
+
+  /**
+   * Post an entry to chat.
+   *
+   * PF2e refuses to build a chat card for a document that no actor owns, which is the normal case
+   * of a compendium reference, so those entries post their description instead.
+   * @param {object} document The resolved document.
+   * @returns {Promise<void>}
+   */
+  async #postEntry(document) {
+    if (document.actor) {
+      await document.toMessage?.();
+      return;
+    }
+
+    const source = document.system?.description?.value ?? "";
+    const content = await foundry.applications.ux.TextEditor.implementation.enrichHTML(source, {
+      relativeTo: document,
+      async: true,
+    });
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor: this.item.actor }),
+      content: `<h3>${document.name}</h3>${content}`,
+    });
   }
 
   /**

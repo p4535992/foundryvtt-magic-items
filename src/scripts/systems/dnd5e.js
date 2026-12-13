@@ -64,6 +64,8 @@ export const dnd5eSystem = Object.freeze({
       ],
       saveLabel: localize("DND5E.Save"),
       supportsDetach: true,
+      supportsChallenge: true,
+      supportsScaling: true,
     };
   },
 
@@ -83,8 +85,32 @@ export const dnd5eSystem = Object.freeze({
     return {};
   },
 
-  /** Hooks fired by the system. */
-  hooks: Object.freeze({ afterUse: "dnd5e.postUseActivity", spellbook: "dnd5e.prepareSheetContext" }),
+  /** Hooks fired by the system; every hook receives the activity that was used. */
+  hooks: Object.freeze({ afterUse: ["dnd5e.postUseActivity"], spellbook: "dnd5e.prepareSheetContext" }),
+
+  /** Consumption target type that spends the uses of the item itself. */
+  consumptionType: "itemUses",
+
+  /**
+   * Adapt entry data to the activity schema of the system before it is created.
+   * @param {object} data Activity data built by the module.
+   * @returns {object}
+   */
+  prepareActivity(data) {
+    return data;
+  },
+
+  /**
+   * Use an activity with the API of the running system.
+   * @param {object} activity The activity to use.
+   * @returns {Promise<void>}
+   */
+  async useActivity(activity) {
+    await activity?.use();
+  },
+
+  /** Whether the system spends the charges of a Cast activity itself. */
+  consumesCast: true,
 
   /**
    * Inject the tab context into the dnd5e item sheets.

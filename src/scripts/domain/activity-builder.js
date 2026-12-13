@@ -4,9 +4,21 @@
  */
 
 import { MODULE_ID } from "../constants.js";
+import { getSystemProfile } from "../systems/current.js";
 
 /** Components copied from a spell into the cast activity. */
 const SPELL_COMPONENTS = Object.freeze(["vocal", "somatic", "material"]);
+
+/**
+ * Consumption target type that spends the uses of the item itself.
+ *
+ * dnd5e calls it `itemUses`, Black Flag calls it `item`; an unknown type throws when the activity is
+ * activated, so the value always comes from the running profile.
+ * @returns {string}
+ */
+function consumptionType() {
+  return getSystemProfile()?.consumptionType ?? "itemUses";
+}
 
 /**
  * Build the consumption block shared by every magic item entry.
@@ -19,7 +31,7 @@ function consumption(cost) {
     scaling: { allowed: false, max: "" },
     targets: [
       {
-        type: "itemUses",
+        type: consumptionType(),
         target: "",
         value: String(cost ?? "1"),
         scaling: { mode: "", formula: "" },

@@ -206,34 +206,34 @@ const first = magicItem.entry(magicItem.entries[0].id); // by identifier
 await magicItem.use(fireball);
 ```
 
-| Method                                   | Effect                                                                                                                |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `entries`                                | Entries shown by the tab: flagged activities sorted by level/name, then the roll tables.                              |
-| `entry(reference)`                       | Resolve an entry by object, activity id, table UUID or name.                                                          |
-| `addSpell(spell)` / `addFeat(feat)`      | Add a spell as a cast activity, or clone the activities of a feat, storing the copy of the document.                  |
-| `addTable(table)`                        | Add a roll table entry to `flags.magicitems.tables`, storing its copy.                                                |
-| `addEntity(document)`                    | Dispatch a dropped document to `addSpell`, `addFeat` or `addTable`.                                                   |
-| `removeEntry(entry)`                     | Delete the activity or the table row of an entry.                                                                     |
-| `relinkEntry(entry, document)`           | Point a cast entry at another spell (or a table entry at another table), store its copy and clear the detached state. |
-| `detachEntry(entry)`                     | Cut the link: materialize the copy in `Magic Items: Embedded`, repoint the entry and mark it as detached.             |
-| `detachEntries()`                        | Detach every entry that still points at a document; returns how many were detached.                                   |
-| `embedEntry(entry)`                      | Store the copy of a single entry without cutting the link.                                                            |
-| `embedEntries()`                         | Store the copy of every entry that still resolves.                                                                    |
-| `syncEntries()`                          | Rewrite the copy of every entry from its document; returns `{synced, orphaned, detached}`.                            |
-| `clearEntries()`                         | Delete the flagged activities and empty `flags.magicitems.tables`.                                                    |
-| `use(entry)`                             | Run the activity of the entry, or draw from its roll table and spend the charges.                                     |
-| `setEnabled(enabled)`                    | Switch the module on or off for the item; a disabled item follows the dnd5e system behaviour.                         |
-| `changeCharges(amount)`                  | Add or remove charges, clamped to `0..max`, and refresh the native uses.                                              |
-| `setUsesMax(max)` / `setRecovery(data)`  | Store the maximum charges and the recovery profile (`period`, `type`, `formula`).                                     |
-| `setEntryCost(entry, cost)`              | Store the charges consumed by a single use of the entry.                                                              |
-| `setTableUsage(entry, usage)`            | Store the usage mode of a table entry (`u1` as spell, `u2` as feat, `u3` at use).                                     |
-| `toggleSpellbook(entry)`                 | Toggle whether a cast entry is listed in the actor spellbook.                                                         |
-| `setEntryUses(entry, uses)`              | Store the per-entry limited uses (`max`, `period`, `type`, `formula`).                                                |
-| `setEntryVisibility(entry, patch)`       | Store the visibility requirements (`attunement`, `identification`, `magic`, `equipped`).                              |
-| `setEntryChallenge(entry, patch)`        | Store the attack and save override of a cast entry (`ability`, `attack`, `save`, `override`).                         |
-| `setEntryScaling(entry, scaling)`        | Store the consumption scaling (`mode: "level"` scales the cost with the cast level).                                  |
-| `snapshotReference(uuid, document)`      | Store the copy of a single deleted document in the matching entries of this item.                                     |
-| `MagicItem.snapshotReferences(document)` | Scan the world and actor items and snapshot a deleted document into every item that uses it.                          |
+| Method                                   | Effect                                                                                                                                                                                                          |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entries`                                | Entries shown by the tab: flagged activities sorted by level/name, then the roll tables.                                                                                                                        |
+| `entry(reference)`                       | Resolve an entry by object, activity id, table UUID or name.                                                                                                                                                    |
+| `addSpell(spell)` / `addFeat(feat)`      | Add a spell as a cast activity, or clone the activities of a feat, storing the copy of the document.                                                                                                            |
+| `addTable(table)`                        | Add a roll table entry to `flags.magicitems.tables`, storing its copy.                                                                                                                                          |
+| `addEntity(document)`                    | Dispatch a dropped document to `addSpell`, `addFeat` or `addTable`.                                                                                                                                             |
+| `removeEntry(entry)`                     | Delete the activity or the table row of an entry.                                                                                                                                                               |
+| `relinkEntry(entry, document)`           | Point a cast entry at another spell (or a table entry at another table), store its copy and clear the detached state.                                                                                           |
+| `detachEntry(entry)`                     | Cut the link: materialize the copy in `Magic Items: Embedded`, repoint the entry and mark it as detached.                                                                                                       |
+| `detachEntries()`                        | Detach every entry that still points at a document; returns how many were detached.                                                                                                                             |
+| `embedEntry(entry)`                      | Store the copy of a single entry without cutting the link.                                                                                                                                                      |
+| `embedEntries()`                         | Store the copy of every entry that still resolves.                                                                                                                                                              |
+| `syncEntries()`                          | Rewrite the copy of every entry from its document; returns `{synced, orphaned, detached}`.                                                                                                                      |
+| `clearEntries()`                         | Delete the flagged activities and empty `flags.magicitems.tables`.                                                                                                                                              |
+| `use(entry)`                             | Run the activity of the entry, or draw from its roll table and spend the charges. On PF2e a stored entry that no actor owns posts its description; on Black Flag the module spends the charges of a cast entry. |
+| `setEnabled(enabled)`                    | Switch the module on or off for the item; a disabled item follows the dnd5e system behaviour.                                                                                                                   |
+| `changeCharges(amount)`                  | Add or remove charges, clamped to `0..max`, and refresh the native uses.                                                                                                                                        |
+| `setUsesMax(max)` / `setRecovery(data)`  | Store the maximum charges and the recovery profile (`period`, `type`, `formula`).                                                                                                                               |
+| `setEntryCost(entry, cost)`              | Store the charges consumed by a single use of the entry.                                                                                                                                                        |
+| `setTableUsage(entry, usage)`            | Store the usage mode of a table entry (`u1` as spell, `u2` as feat, `u3` at use).                                                                                                                               |
+| `toggleSpellbook(entry)`                 | Toggle whether a cast entry is listed in the actor spellbook.                                                                                                                                                   |
+| `setEntryUses(entry, uses)`              | Store the per-entry limited uses (`max`, `period`, `type`, `formula`).                                                                                                                                          |
+| `setEntryVisibility(entry, patch)`       | Store the visibility requirements (`attunement`, `identification`, `magic`, `equipped`).                                                                                                                        |
+| `setEntryChallenge(entry, patch)`        | Store the attack and save override of a cast entry (`ability`, `attack`, `save`, `override`).                                                                                                                   |
+| `setEntryScaling(entry, scaling)`        | Store the consumption scaling (`mode: "level"` scales the cost with the cast level).                                                                                                                            |
+| `snapshotReference(uuid, document)`      | Store the copy of a single deleted document in the matching entries of this item.                                                                                                                               |
+| `MagicItem.snapshotReferences(document)` | Scan the world and actor items and snapshot a deleted document into every item that uses it.                                                                                                                    |
 
 ```js
 const api = game.modules.get("magicitems").api;

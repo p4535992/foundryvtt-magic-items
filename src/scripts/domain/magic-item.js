@@ -47,6 +47,17 @@ function resolveSync(uuid) {
 }
 
 /**
+ * Read the linked spell of a Cast activity.
+ *
+ * dnd5e keeps it in `activity.spell`; Black Flag keeps the Cast data model in `activity.system`.
+ * @param {object} activity The activity document.
+ * @returns {object|undefined} The spell block of the activity.
+ */
+function castSpell(activity) {
+  return activity?.spell ?? activity?.system?.spell;
+}
+
+/**
  * Resolve a document reference, treating a malformed UUID as a missing document.
  * @param {string} [uuid] The document UUID.
  * @returns {Promise<object|null>} The resolved document, or `null`.
@@ -319,6 +330,58 @@ export class MagicItem {
   }
 
   /**
+   * Create an activity on the wrapped item with the API of the running system.
+   *
+   * dnd5e exposes `createActivity` on the item; Black Flag keeps the activities in
+   * `system.activities` and creates them through an item update.
+   * @param {string} type Activity type.
+   * @param {object} data Activity data.
+   * @returns {Promise<object|null>} The created activity, when the system returns it.
+   */
+  async #createActivity(type, data) {
+    const prepared = this.system.prepareActivity?.(data) ?? data;
+    if (typeof this.item.createActivity === "function") {
+      return this.item.createActivity(type, prepared, { renderSheet: false });
+    }
+
+    const id = foundry.utils.randomID();
+    await this.item.update({ [`system.activities.${id}`]: { _id: id, type, ...prepared } });
+    return this.item.system?.activities?.get(id) ?? null;
+  }
+
+  /**
+   * Update an activity of the wrapped item with the API of the running system.
+   * @param {string} id Activity id.
+   * @param {object} data Activity changes.
+   * @returns {Promise<void>}
+   */
+  async #updateActivity(id, data) {
+    if (typeof this.item.updateActivity === "function") {
+      await this.item.updateActivity(id, data);
+      return;
+    }
+
+    // Black Flag keeps the Cast data model in `system`, so the spell block moves with it.
+    const { spell, ...rest } = data;
+    const changes = spell ? { ...rest, system: { spell } } : rest;
+    await this.item.update({ [`system.activities.${id}`]: changes });
+  }
+
+  /**
+   * Delete an activity of the wrapped item with the API of the running system.
+   * @param {string} id Activity id.
+   * @returns {Promise<void>}
+   */
+  async #deleteActivity(id) {
+    if (typeof this.item.deleteActivity === "function") {
+      await this.item.deleteActivity(id);
+      return;
+    }
+
+    await this.item.update({ [`system.activities.-=${id}`]: null });
+  }
+
+  /**
    * Find an entry by identifier, by name, or the entry object itself.
    * @param {object|string} reference Entry object, activity id, table uuid or entry name.
    * @returns {object|undefined} The entry returned by {@link MagicItem#entries}.
@@ -340,7 +403,11 @@ export class MagicItem {
     const flags = activity.flags?.[MODULE_ID] ?? {};
     const isSpell = activity.type === "cast";
     const detached = Boolean(flags.detached);
-    const link = detached ? "detached" : isSpell ? linkState(activity.spell?.uuid) : featLinkState(flags.sourceUuid);
+    const link = detached
+      ? "detached"
+      : isSpell
+        ? linkState(castSpell(activity)?.uuid)
+        : featLinkState(flags.sourceUuid);
     // A feat is a clone, so its copy is the entry itself; every other entry stores a copy on creation.
     const hasCopy = Boolean(flags.embedded) || !isSpell;
     const target = activity.consumption?.targets?.[0] ?? {};
@@ -350,10 +417,10 @@ export class MagicItem {
       kind: "activity",
       name: activity.name,
       img: activity.img,
-      level: isSpell ? Number(activity.spell?.level ?? 0) : null,
+      level: isSpell ? Number(castSpell(activity)?.level ?? castSpell(activity)?.circle ?? 0) : null,
       cost: String(target.value ?? "1"),
       isSpell,
-      spellbook: Boolean(activity.spell?.spellbook),
+      spellbook: Boolean(castSpell(activity)?.spellbook),
       usage: undefined,
       link,
       detached,
@@ -375,10 +442,10 @@ export class MagicItem {
       },
       challenge: isSpell
         ? {
-            ability: activity.spell?.ability ?? "",
-            attack: activity.spell?.challenge?.attack ?? "",
-            save: activity.spell?.challenge?.save ?? "",
-            override: Boolean(activity.spell?.challenge?.override),
+            ability: castSpell(activity)?.ability ?? "",
+            attack: castSpell(activity)?.challenge?.attack ?? "",
+            save: castSpell(activity)?.challenge?.save ?? "",
+            override: Boolean(castSpell(activity)?.challenge?.override),
           }
         : null,
       scaling: {
@@ -428,7 +495,7 @@ export class MagicItem {
   hasSource(uuid) {
     if (this.tables.some((table) => table.uuid === uuid || table.sourceUuid === uuid)) return true;
     return this.activities.some(
-      (activity) => activity.flags?.[MODULE_ID]?.sourceUuid === uuid || activity.spell?.uuid === uuid,
+      (activity) => activity.flags?.[MODULE_ID]?.sourceUuid === uuid || castSpell(activity)?.uuid === uuid,
     );
   }
 
@@ -454,7 +521,7 @@ export class MagicItem {
     if (this.hasSource(spell.uuid)) return false;
     const data = buildCastActivity(spell);
     data.flags[MODULE_ID].embedded = snapshot("spell", spell);
-    await this.item.createActivity("cast", data, { renderSheet: false });
+    await this.#createActivity("cast", data);
     return true;
   }
 
@@ -466,7 +533,7 @@ export class MagicItem {
   async addFeat(feat) {
     if (this.hasSource(feat.uuid)) return false;
     for (const data of buildFeatActivities(feat)) {
-      await this.item.createActivity(data.type, data, { renderSheet: false });
+      await this.#createActivity(data.type, data);
     }
     return true;
   }
@@ -498,7 +565,7 @@ export class MagicItem {
    */
   async removeEntry(entry) {
     if (entry.kind === "activity") {
-      await this.item.deleteActivity(entry.id);
+      await this.#deleteActivity(entry.id);
       return;
     }
     const tables = this.tables.filter((table) => table.uuid !== entry.id);
@@ -531,7 +598,7 @@ export class MagicItem {
     const activity = this.item.system.activities.get(entry.id);
     if (!activity) return false;
 
-    await this.item.updateActivity(entry.id, {
+    await this.#updateActivity(entry.id, {
       name: document.name,
       img: document.img,
       spell: { uuid: document.uuid, level: this.system.spellLevel(document) },
@@ -617,13 +684,13 @@ export class MagicItem {
     const activity = this.item.system.activities.get(entry.id);
     if (!activity) return false;
 
-    const uuid = activity.spell?.uuid;
+    const uuid = castSpell(activity)?.uuid;
     const source = activity.flags?.[MODULE_ID]?.embedded?.source ?? null;
     const data = source ?? (await this.#readSource(uuid));
     const item = await this.#createEmbedded("Item", data);
     if (!item) return false;
 
-    await this.item.updateActivity(entry.id, {
+    await this.#updateActivity(entry.id, {
       spell: { uuid: item.uuid },
       flags: { [MODULE_ID]: { detached: true, embedded: { type: "spell", uuid, source: data } } },
     });
@@ -678,7 +745,7 @@ export class MagicItem {
    */
   async clearEntries() {
     const activities = this.activities.map((activity) => activity.id);
-    for (const id of activities) await this.item.deleteActivity(id);
+    for (const id of activities) await this.#deleteActivity(id);
 
     const tables = this.tables.length;
     if (tables) await this.item.update({ [`flags.${MODULE_ID}.tables`]: [] });
@@ -707,13 +774,13 @@ export class MagicItem {
           summary.detached += 1;
           continue;
         }
-        const uuid = activity.spell?.uuid;
+        const uuid = castSpell(activity)?.uuid;
         const spell = await resolveDocument(uuid);
         if (!spell) {
           summary.orphaned += 1;
           continue;
         }
-        await this.item.updateActivity(activity.id, {
+        await this.#updateActivity(activity.id, {
           name: spell.name,
           img: spell.img,
           spell: { level: this.system.spellLevel(spell) },
@@ -789,7 +856,7 @@ export class MagicItem {
       };
     });
 
-    for (const row of ordered) await this.item.deleteActivity(row.id);
+    for (const row of ordered) await this.#deleteActivity(row.id);
 
     const data = buildFeatActivities(feat, { cost: previous[0]?.cost ?? "1" });
     for (const [index, entry] of data.entries()) {
@@ -798,7 +865,7 @@ export class MagicItem {
       if (kept?.visibility) entry.visibility = kept.visibility;
       if (kept?.scaling) entry.consumption.targets[0].scaling = kept.scaling;
       if (kept?.requireEquipped) entry.flags[MODULE_ID].requireEquipped = true;
-      await this.item.createActivity(entry.type, entry, { renderSheet: false });
+      await this.#createActivity(entry.type, entry);
     }
   }
 
@@ -822,12 +889,12 @@ export class MagicItem {
     if (consumption.targets.length) consumption.targets[0].value = String(cost);
     else
       consumption.targets.push({
-        type: "itemUses",
+        type: this.system.consumptionType ?? "itemUses",
         target: "",
         value: String(cost),
         scaling: { mode: "", formula: "" },
       });
-    await this.item.updateActivity(entry.id, { consumption });
+    await this.#updateActivity(entry.id, { consumption });
   }
 
   /**
@@ -851,7 +918,7 @@ export class MagicItem {
     if (entry.kind !== "activity" || !entry.isSpell) return;
     const activity = this.item.system.activities.get(entry.id);
     if (!activity) return;
-    await this.item.updateActivity(entry.id, { spell: { spellbook: !activity.spell.spellbook } });
+    await this.#updateActivity(entry.id, { spell: { spellbook: !castSpell(activity)?.spellbook } });
   }
 
   /**
@@ -878,7 +945,7 @@ export class MagicItem {
 
     const uses = { max: String(max ?? ""), recovery: [recovery] };
     if (Number(max) < Number(activity.uses?.spent ?? 0)) uses.spent = 0;
-    await this.item.updateActivity(entry.id, { uses });
+    await this.#updateActivity(entry.id, { uses });
   }
 
   /**
@@ -903,7 +970,7 @@ export class MagicItem {
     };
     const requireEquipped = Boolean(patch.equipped ?? activity.flags?.[MODULE_ID]?.requireEquipped);
 
-    await this.item.updateActivity(entry.id, { visibility, flags: { [MODULE_ID]: { requireEquipped } } });
+    await this.#updateActivity(entry.id, { visibility, flags: { [MODULE_ID]: { requireEquipped } } });
   }
 
   /**
@@ -914,17 +981,18 @@ export class MagicItem {
    */
   async setEntryChallenge(entry, patch = {}) {
     if (entry.kind !== "activity" || !entry.isSpell) return;
+    if (!this.system.config().supportsChallenge) return;
     const activity = this.item.system.activities.get(entry.id);
     if (!activity?.spell) return;
 
-    const current = activity.spell.challenge ?? {};
+    const current = castSpell(activity)?.challenge ?? {};
     const challenge = {
       attack: patch.attack ?? current.attack ?? "",
       save: patch.save ?? current.save ?? "",
       override: Boolean(patch.override ?? current.override),
     };
-    await this.item.updateActivity(entry.id, {
-      spell: { ability: patch.ability ?? activity.spell.ability ?? "", challenge },
+    await this.#updateActivity(entry.id, {
+      spell: { ability: patch.ability ?? castSpell(activity)?.ability ?? "", challenge },
     });
   }
 
@@ -936,6 +1004,7 @@ export class MagicItem {
    */
   async setEntryScaling(entry, { mode = "", formula = "" } = {}) {
     if (entry.kind !== "activity") return;
+    if (!this.system.config().supportsScaling) return;
     const activity = this.item.system.activities.get(entry.id);
     if (!activity) return;
 
@@ -943,14 +1012,14 @@ export class MagicItem {
     consumption.targets ??= [];
     if (!consumption.targets.length) {
       consumption.targets.push({
-        type: "itemUses",
+        type: this.system.consumptionType ?? "itemUses",
         target: "",
         value: entry.cost ?? "1",
         scaling: { mode: "", formula: "" },
       });
     }
     consumption.targets[0].scaling = { mode, formula };
-    await this.item.updateActivity(entry.id, { consumption });
+    await this.#updateActivity(entry.id, { consumption });
   }
 
   /**
@@ -977,7 +1046,7 @@ export class MagicItem {
 
     const spell = await fromUuid(uuid);
     if (!spell) return false;
-    await this.item.updateActivity(entry.id, {
+    await this.#updateActivity(entry.id, {
       flags: { [MODULE_ID]: { embedded: { type: "spell", uuid, source: embeddableSource(spell) } } },
     });
     return true;
@@ -1020,8 +1089,8 @@ export class MagicItem {
     let changed = false;
 
     for (const activity of this.activities) {
-      if (activity.type !== "cast" || activity.spell?.uuid !== uuid) continue;
-      await this.item.updateActivity(activity.id, {
+      if (activity.type !== "cast" || castSpell(activity)?.uuid !== uuid) continue;
+      await this.#updateActivity(activity.id, {
         flags: { [MODULE_ID]: { embedded: { type: "spell", uuid, source: embeddableSource(document) } } },
       });
       changed = true;
@@ -1072,7 +1141,18 @@ export class MagicItem {
       await this.useTable(entry);
       return;
     }
-    await this.item.system.activities.get(entry.id)?.use();
+
+    const activity = this.item.system.activities.get(entry.id);
+    if (!activity) return;
+    await this.system.useActivity(activity);
+
+    // Black Flag does not spend the charges of a Cast activity, so the module does it and checks
+    // the destruction; the other activities consume their target natively.
+    if (this.system.consumesCast === false && activity.type === "cast") {
+      const cost = Math.max(Number(entry.cost) || 0, 0);
+      if (cost > 0) await this.changeCharges(-cost);
+      await this.checkDestruction();
+    }
   }
 
   /**
@@ -1087,10 +1167,10 @@ export class MagicItem {
 
     for (const activity of this.activities) {
       const embedded = activity.flags?.[MODULE_ID]?.embedded;
-      if (embedded?.type !== "spell" || resolveSync(activity.spell?.uuid)) continue;
+      if (embedded?.type !== "spell" || resolveSync(castSpell(activity)?.uuid)) continue;
       const item = await this.#createEmbedded("Item", embedded.source);
       if (!item) continue;
-      await this.item.updateActivity(activity.id, { spell: { uuid: item.uuid } });
+      await this.#updateActivity(activity.id, { spell: { uuid: item.uuid } });
       created += 1;
     }
 

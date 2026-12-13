@@ -76,12 +76,12 @@ export const blackFlagSystem = Object.freeze({
         { value: "formula", label: localize("BF.Recovery.Type.Formula") },
       ],
       abilities: [{ value: "", label: localize(translationKey("EntryOptionsFlat")) }, ...abilityOptions()],
-      scalingModes: [
-        { value: "", label: localize("BF.Scaling.None") },
-        { value: "level", label: localize("BF.Scaling.Label") },
-      ],
+      scalingModes: [],
       saveLabel: localize("BF.Save"),
       supportsDetach: true,
+      // Black Flag stores numeric attack and save modifiers and scales consumption by amount.
+      supportsChallenge: false,
+      supportsScaling: false,
     };
   },
 
@@ -111,8 +111,66 @@ export const blackFlagSystem = Object.freeze({
     return { container: { id: "sheet-body" } };
   },
 
-  /** Hooks fired by the system. */
-  hooks: Object.freeze({ afterUse: "blackFlag.postActivateActivity", spellbook: null }),
+  /**
+   * Hooks fired by the system; every hook receives the activity that was used.
+   *
+   * A Cast activity delegates to the cached spell and only fires `postUseLinkedSpell`, while every
+   * other activity fires `postActivateActivity`, so the destruction check listens to both.
+   */
+  hooks: Object.freeze({
+    afterUse: ["blackFlag.postActivateActivity", "blackFlag.postUseLinkedSpell"],
+    spellbook: null,
+  }),
+
+  /**
+   * Consumption target type that spends the uses of the item itself.
+   *
+   * Black Flag names the dnd5e `itemUses` target `item`, and an unknown target type throws when the
+   * activity is activated, so the builder and the destruction hook read it from this profile.
+   */
+  consumptionType: "item",
+
+  /**
+   * Adapt entry data to the activity schema of the system before it is created.
+   *
+   * Black Flag stores the linked spell as `spell.circle` with numeric `challenge` values, and names
+   * the spell components `verbal`, `somatic` and `material`; the dnd5e shape is rejected and the
+   * `spell` block is dropped, which leaves a Cast activity without a spell.
+   * @param {object} data Activity data built by the module.
+   * @returns {object}
+   */
+  prepareActivity(data) {
+    if (!data?.spell) return data;
+    const { spell, ...rest } = data;
+    return {
+      ...rest,
+      system: {
+        spell: {
+          ability: spell.ability ?? "",
+          challenge: { attack: null, save: null, override: false },
+          circle: Number(spell.level ?? 0),
+          properties: ["verbal", "somatic", "material"],
+          spellbook: spell.spellbook ?? true,
+          uuid: spell.uuid,
+        },
+      },
+    };
+  },
+
+  /**
+   * Use an activity with the API of the running system.
+   *
+   * Black Flag has no `Activity#use`: an activity is activated, and a Cast activity delegates to the
+   * cached spell without spending the charges of the item it belongs to.
+   * @param {object} activity The activity to use.
+   * @returns {Promise<void>}
+   */
+  async useActivity(activity) {
+    await activity?.activate();
+  },
+
+  /** Black Flag never spends the charges of a Cast activity, so the module does it. */
+  consumesCast: false,
 
   /**
    * Inject the tab context into the system sheets.

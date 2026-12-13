@@ -9,8 +9,14 @@
         <div class="form-fields">
           <input type="checkbox" name="flags.magicitems.enabled" {{checked config.enabled}} />
         </div>
+        <p class="hint">{{localize "magicitems.SheetEnabledHint"}}</p>
       </div>
 
+      {{#unless config.enabled}}
+      <p class="magicitems-disabled hint">{{localize "magicitems.SheetDisabledNotice"}}</p>
+      {{/unless}}
+
+      {{#if config.enabled}}
       <div class="form-group">
         <label>{{localize "magicitems.SheetSorting"}}</label>
         <div class="form-fields">
@@ -68,9 +74,13 @@
       <legend>
         {{localize "magicitems.SheetEntries"}}
         <span class="magicitems-entry-tools">
+          <button type="button" class="unbutton" data-action="magicitems-sync"
+                  data-tooltip="{{localize 'magicitems.SheetSyncEntries'}}">
+            <i class="fa-solid fa-rotate"></i>
+          </button>
           <button type="button" class="unbutton" data-action="magicitems-detach-all"
                   data-tooltip="{{localize 'magicitems.SheetDetachAll'}}">
-            <i class="fa-solid fa-box-archive"></i>
+            <i class="fa-solid fa-scissors"></i>
           </button>
           <button type="button" class="unbutton" data-action="magicitems-remove-all"
                   data-tooltip="{{localize 'magicitems.SheetRemoveAll'}}">
@@ -90,6 +100,12 @@
                 aria-label="{{linkLabel}}">
             <i class="fa-solid {{linkIcon}}" aria-hidden="true"></i>
           </span>
+          {{#if hasCopy}}
+          <span class="magicitems-entry-copy" data-tooltip="{{localize 'magicitems.EntryCopyStored'}}"
+                role="img" aria-label="{{localize 'magicitems.EntryCopyStored'}}">
+            <i class="fa-solid fa-box-archive" aria-hidden="true"></i>
+          </span>
+          {{/if}}
           <input
             type="text"
             class="magicitems-entry-cost"
@@ -119,6 +135,12 @@
             <i class="fa-solid fa-download"></i>
           </button>
           {{/if}}
+          {{#if canDetach}}
+          <button type="button" class="unbutton" data-action="magicitems-detach"
+                  data-tooltip="{{localize 'magicitems.SheetEntryDetach'}}">
+            <i class="fa-solid fa-scissors"></i>
+          </button>
+          {{/if}}
           {{#if (eq kind "activity")}}
           <button type="button" class="unbutton" data-action="magicitems-options"
                   data-tooltip="{{localize 'magicitems.SheetEntryOptions'}}">
@@ -139,6 +161,7 @@
         {{/each}}
       </ol>
     </fieldset>
+    {{/if}}
   </div>
   {{/with}}
 </section>

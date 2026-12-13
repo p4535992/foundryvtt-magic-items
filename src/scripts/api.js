@@ -6,6 +6,8 @@
 /** @import { LifecycleStatus, ModuleStatus, SettingsView } from "./types.js" */
 
 import { getModuleVersion, MODULE_ID, MODULE_TITLE } from "./constants.js";
+import { ActorMagicItems } from "./domain/actor-magic-items.js";
+import { MagicItem } from "./domain/magic-item.js";
 import { moduleSocket } from "./socket/module-socket.js";
 
 /**
@@ -137,6 +139,72 @@ export class ModuleApi {
    */
   openSettings() {
     return this.open();
+  }
+
+  /**
+   * Resolve a magic item from a document, a UUID or an actor reference.
+   *
+   * This is the entry point of every item operation: the returned wrapper exposes the entry
+   * operations (`entries`, `entry()`, `addSpell()`, `addTable()`, `relinkEntry()`, `detachEntry()`,
+   * `syncEntries()`, `use()`, `changeCharges()`, ...) documented in the wiki.
+   * @param {object|string} target Item document, item UUID, or `{actor, id}` / `{actor, name}`.
+   * @returns {Promise<MagicItem>}
+   */
+  async item(target) {
+    await this.#whenReady;
+    if (target?.documentName === "Item" || target?.system?.activities) return new MagicItem(target);
+
+    if (typeof target === "string") {
+      const document = await fromUuid(target);
+      if (document?.documentName !== "Item") {
+        throw new TypeError(`The UUID ${target} does not resolve to an item.`);
+      }
+      return new MagicItem(document);
+    }
+
+    if (target?.actor) {
+      const actor = await this.#resolveActor(target.actor);
+      const reference = target.id ?? target.name;
+      const document = Array.from(actor.items ?? []).find((item) => item.id === reference || item.name === reference);
+      if (!document) throw new TypeError(`The actor ${actor.name} has no item named ${reference}.`);
+      return new MagicItem(document);
+    }
+
+    throw new TypeError("The magic item reference must be an item document, a UUID or an actor reference.");
+  }
+
+  /**
+   * Read the magic items of an actor, so a macro can start from the actor instead of the item.
+   * @param {object|string} target Actor document or actor UUID.
+   * @returns {Promise<ActorMagicItems>}
+   */
+  async actor(target) {
+    await this.#whenReady;
+    return new ActorMagicItems(await this.#resolveActor(target));
+  }
+
+  /**
+   * List the magic items of the world, or of an actor when one is given.
+   * @param {object|string} [target] Actor document or actor UUID.
+   * @returns {Promise<MagicItem[]>}
+   */
+  async items(target) {
+    if (target) return (await this.actor(target)).all;
+    await this.#whenReady;
+    return Array.from(globalThis.game?.items ?? [])
+      .filter((item) => MagicItem.supports(item))
+      .map((item) => new MagicItem(item));
+  }
+
+  /**
+   * Resolve an actor document from a document or a UUID.
+   * @param {object|string} target Actor document or actor UUID.
+   * @returns {Promise<object>}
+   */
+  async #resolveActor(target) {
+    const actor = typeof target === "string" ? await fromUuid(target) : target;
+    if (actor?.documentName !== "Actor") throw new TypeError("The reference does not resolve to an actor.");
+    return actor;
   }
 
   /**

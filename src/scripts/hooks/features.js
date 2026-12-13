@@ -110,6 +110,8 @@ function filterSpellbook(spellbook) {
     section.items = section.items.filter((spell) => {
       const activity = spell.system?.linkedActivity;
       if (!activity?.flags?.[MODULE_ID]?.requireEquipped) return true;
+      // A disabled item is a plain dnd5e item, so the module stops filtering its entries.
+      if (!activity.item?.flags?.[MODULE_ID]?.enabled) return true;
       return activity.item?.system?.equipped === true;
     });
     if (key === "item" && !section.items.length) delete spellbook[key];

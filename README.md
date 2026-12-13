@@ -63,7 +63,8 @@ Beyond the tab:
   entries usable and listed.
 - Destruction is triggered by the native `dnd5e.postUseActivity` hook, so it also fires when an activity is used
   from the Activities tab or from a macro.
-- `ModuleApi` exposes `getStatus()`, `open()` and `openSettings()` to other modules; the only settings left are
+- `ModuleApi` exposes `getStatus()`, `open()` and `openSettings()` to other modules, plus `item()`, `actor()`
+  and `items()` to drive every entry operation from JavaScript; the only settings left are
   "Hide Settings Tab From Players" and debug logging.
 
 ## Translation
@@ -159,23 +160,40 @@ From here you can cast spells or use the item activities and monitor the consump
 Every row of the list reports where its document lives, so a broken reference is visible before the item is
 used:
 
-| Icon              | Meaning                                         |
-| ----------------- | ----------------------------------------------- |
-| Book (green)      | The entry points at a compendium document.      |
-| Globe (orange)    | The entry points at a world document.           |
-| Box (red)         | The entry carries its own copy of the document. |
-| Link slash (grey) | The referenced document cannot be found.        |
+| Icon              | Meaning                                                                    |
+| ----------------- | -------------------------------------------------------------------------- |
+| Book (green)      | The entry points at a compendium document.                                 |
+| Globe (orange)    | The entry points at a world document.                                      |
+| Box (red)         | The entry is a feat clone, so it has no external reference to follow.      |
+| Scissors (purple) | The entry is detached: it uses the copy stored in the item.                |
+| Link slash (grey) | The original document cannot be found; the copy stored in the entry stays. |
+| Archive badge     | The entry stores its own copy of the referenced document.                  |
 
-- The **download** button embeds a copy of the referenced spell or table inside the item. The item then works
+- Every entry stores a copy of its document when it is created and when it is re-linked, so the item travels
   without the compendium it was built from: when it is imported into a world where the original document is
-  missing, the module recreates it in the `Magic Items: Embedded` folder and repoints the entry.
-- The **box** button in the legend detaches every entry at once, and the **trash** button removes them all after a
-  confirmation.
-- Dropping a spell or a table **on an existing row** re-links that entry instead of adding a second one: a red
-  (missing) reference is repaired by dropping the replacement document on it.
+  missing, the module recreates the copy in the `Magic Items: Embedded` folder and repoints the entry. The
+  archive badge marks the rows that hold a copy. The linked document stays the one used when the entry is
+  cast or rolled; the copy is the fallback the module materializes when the original cannot be found.
+- The **scissors** button on a row cuts the link on purpose: the copy is written to the `Magic Items: Embedded`
+  folder and the entry points at it, so the copy becomes the document the entry uses. The row then reports the
+  detached state. Dropping another document on the row re-links it and clears the detached state.
+- The **rotate** button in the legend refreshes the copy of every entry from its original document, in the
+  world or in the compendium. The run is reported in a notification; the entries whose original is gone keep
+  their copy and report the missing state, and the detached entries are left alone.
+- The **download** button appears only on a row that has no copy yet, which is the case of the items built with
+  an older version, and stores the copy of the referenced spell or table inside the item.
+- The **scissors** button in the legend detaches every entry at once, and the **trash** button removes them all
+  after a confirmation.
+- Dropping a spell or a table **on an existing row** re-links that entry instead of adding a second one: a grey
+  (missing) reference is repaired by dropping the replacement document on it, and the copy is rewritten from the
+  new document.
 - When a spell or a table used by a magic item is deleted from the world or from a compendium, the module stores a
-  copy of it in the item, so the item keeps working instead of showing a broken reference. The
+  copy of it in the item, so the item keeps its content instead of only a dangling reference. The row then reports
+  the missing state, because the original is gone, and the copy is used when the item is imported elsewhere. The
   `Keep a copy of deleted references` setting turns this off.
+- The **Is a Magic Item?** checkbox at the top of the tab switches the module off for that item: the tab hides
+  its charges and entries, and the item goes back to the plain dnd5e behaviour (native activities, native uses,
+  no destruction check, no spellbook filtering, no reference snapshots).
 - The **sliders** button opens the entry options: per-entry limited uses and recovery, the visibility
   requirements (equipped, identified, attuned, magical), the attack and save override of a cast entry and its
   consumption scaling. Attunement, identification and magic are native `activity.visibility` fields enforced by
@@ -230,6 +248,7 @@ Magic item entries are native dnd5e activities, not module-specific flag arrays:
 | Attack and save override            | `system.activities.<id>.spell.ability` and `spell.challenge.{attack, save, override}`.                                                 |
 | Consumption scaling                 | `system.activities.<id>.consumption.targets[0].scaling.{mode, formula}` (`mode: "level"` scales with the cast level).                  |
 | Embedded copy                       | `flags.magicitems.embedded.{type, uuid, source}` on the activity, or an `embedded` object on the table row.                            |
+| Detached entry                      | `flags.magicitems.detached` on the activity, or `detached` on the table row, plus `sourceUuid` on the row for the original UUID.       |
 | Activation, sorting and destruction | `flags.magicitems.enabled`, `sorting`, `destroy`, `destroyCheck`, `destroyDC`, `destroyFlavorText`.                                    |
 
 Entries created through the tab carry `flags.magicitems.entry` and `flags.magicitems.sourceUuid`, which is how the tab

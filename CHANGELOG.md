@@ -7,12 +7,16 @@
 - `ModuleApi` with `whenReady`, `ready`, `status`, `error`, `getStatus()`, `open()` and `openSettings()`, plus the native Foundry 14 query service with explicit authorization and `QUERY_USER` checks.
 - Rebuilt `Magic Items`, `Magic Items: Item Feats` and `Magic Items: Item Tables` compendiums carrying activities, uses and document links.
 - Per-entry options dialog: limited uses and recovery of the single activity (`activity.uses`), visibility requirements, attack and save override (`spell.challenge`), and consumption scaling with the cast level (`consumption.scaling.mode = "level"`).
-- Entry link indicator: book for a compendium document, globe for a world document, box for an embedded copy, link slash when the reference is missing.
-- Embedded references: the download button stores a snapshot of the referenced spell or table in the item, and `createItem` recreates it in the `Magic Items: Embedded` world folder when the original document is missing, so the item travels without its compendium.
+- Entry link indicator: book for a compendium document, globe for a world document, link slash when the reference is missing, box for a feat clone, plus an archive badge on the rows that store their own copy.
+- Embedded references: every entry stores a snapshot of the referenced spell or table when it is created and when it is re-linked, and `createItem` recreates it in the `Magic Items: Embedded` world folder when the original document is missing, so the item travels without its compendium.
 - `requireEquipped` entry visibility applied to the actor spellbook through `dnd5e.prepareSheetContext`, since dnd5e 6 enforces attunement, identification and magic but has no equipped requirement.
-- Deleting a spell or a table used by a magic item stores a copy of it in the item (`deleteItem`/`deleteRollTable` hooks and `MagicItem.snapshotReferences()`), so the item keeps working instead of showing a broken reference; the world setting `Keep a copy of deleted references` (`autoEmbed`) turns this off.
-- Dropping a spell or a table on an existing entry row re-links that entry (`MagicItem#relinkEntry`) instead of adding a second one, which repairs a missing reference without rebuilding the item.
-- Legend buttons to detach every entry at once (`detachEntries()`, storing a copy of each document) and to remove every entry after a confirmation (`clearEntries()`).
+- Deleting a spell or a table used by a magic item stores a copy of it in the item (`deleteItem`/`deleteRollTable` hooks and `MagicItem.snapshotReferences()`), refreshing the copy of the entries that already carry one, so the item keeps its content instead of only a dangling reference; the world setting `Keep a copy of deleted references` (`autoEmbed`) turns this off.
+- Manual refresh of the copies (`MagicItem#syncEntries()` and the rotate button in the entry legend): every entry is re-linked to its world or compendium document, the copy is rewritten from the current source and the run is reported in a notification; an entry whose original is gone keeps its copy and reports the missing state.
+- Dropping a spell or a table on an existing entry row re-links that entry (`MagicItem#relinkEntry`) instead of adding a second one, which repairs a missing reference without rebuilding the item and stores the copy of the new document.
+- Legend buttons to detach every entry at once, cutting its link so the copy stored in the item becomes the document it uses (`detachEntries()`, with the scissors button on a row for a single entry), and to remove every entry after a confirmation (`clearEntries()`); `relinkEntry()` attaches a detached entry to a document again and `embedEntries()` stores the copies without cutting the links.
+- Detached entries: `flags.magicitems.detached` (and `detached` on the table row) marks an entry whose copy was materialized in the `Magic Items: Embedded` folder and repointed, so the copy wins over the original; the row reports the new `detached` state with a scissors icon, and `syncEntries()` skips these entries instead of refreshing them from the old original.
+- Public API rebuilt around `game.modules.get("magicitems").api`: `item()` resolves a magic item from a document, a UUID or an `{actor, id|name}` reference, `actor()` exposes the magic items of an actor (`items`, `all`, `find`, `use`, `add`) and `items()` lists the world or actor items, so every entry operation is available from JavaScript; `MagicItem#entry()` resolves an entry by id, UUID or name.
+- `MagicItem#setEnabled()` and the `Is a Magic Item?` checkbox: a disabled item goes back to the plain dnd5e behaviour, with the tab hiding its charges and entries and the module skipping its destruction check, spellbook filtering and reference snapshots.
 - Compendium icons aligned with the dnd5e 6 assets: the monster results of `Random Animal` use the system tokens and the `Wand of Wonder Effects` results use the system d20 icon instead of the generic Foundry placeholders.
 
 ### Changed
@@ -25,6 +29,7 @@
 ### Removed
 
 - The legacy runtime (22 scripts and 6 templates) and the macro helpers `actor`, `roll`, `magicItemAttack`, `magicItemAttackFast`, `magicItemMultipleSpellsTrinket`, `magicItemMultipleSpellsWeapon`, `execActorShortRest`, `execActorLongRest` together with the `migration` namespace.
+- The `MagicItems` global alias and the `window.MagicItems` shim: the API is reachable only through `game.modules.get("magicitems").api`.
 - The socketlib dependency: the module uses Foundry native queries.
 
 ## Previous releases

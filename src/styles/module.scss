@@ -135,8 +135,27 @@
     color: #c62828;
 }
 
+.magicitems-content .magicitems-entry-link--detached {
+    color: #6a1b9a;
+}
+
 .magicitems-content .magicitems-entry-link--missing {
     color: #7a7a7a;
+}
+
+/* Disabled item: the module stops managing it and the dnd5e system takes over. */
+.magicitems-content .magicitems-disabled {
+    margin: 0.5rem 0 0;
+    font-style: italic;
+    opacity: 0.8;
+}
+
+/* Copy stored in the item: the badge is informational, the link icon keeps the state. */
+.magicitems-content .magicitems-entry-copy {
+    flex: 0 0 1rem;
+    text-align: center;
+    font-size: 0.7rem;
+    opacity: 0.7;
 }
 
 .magicitems-content .magicitems-entry-uses {

@@ -43,16 +43,51 @@ function resolveSync(uuid) {
 }
 
 /**
+ * Resolve a document reference, treating a malformed UUID as a missing document.
+ * @param {string} [uuid] The document UUID.
+ * @returns {Promise<object|null>} The resolved document, or `null`.
+ */
+async function resolveDocument(uuid) {
+  if (!uuid) return null;
+  try {
+    return (await fromUuid(uuid)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Describe where the document referenced by an entry lives.
  * @param {string} [uuid] The document UUID.
- * @param {boolean} [embedded] Whether the entry carries its own copy of the document.
- * @returns {"embedded"|"compendium"|"world"|"missing"} The link state shown by the entry LED.
+ * @returns {"compendium"|"world"|"missing"} The link state shown by the entry LED.
  */
-function linkState(uuid, embedded = false) {
-  if (embedded) return "embedded";
+function linkState(uuid) {
   const document = resolveSync(uuid);
   if (!document) return "missing";
   return document.pack ? "compendium" : "world";
+}
+
+/**
+ * Describe the link state of a feat entry.
+ *
+ * A feat is stored as a clone, so the entry always carries its own copy and only the reachability of
+ * the feat it was cloned from can change.
+ * @param {string} [sourceUuid] UUID of the feat the entry was cloned from.
+ * @returns {"embedded"|"missing"} The link state shown by the entry LED.
+ */
+function featLinkState(sourceUuid) {
+  if (!sourceUuid) return "embedded";
+  return resolveSync(sourceUuid) ? "embedded" : "missing";
+}
+
+/**
+ * Build the copy stored inside an item for a document reference.
+ * @param {"spell"|"table"} type The kind of document.
+ * @param {object} document The source document.
+ * @returns {{type: string, uuid: string, source: object}} The copy stored in the module flag.
+ */
+function snapshot(type, document) {
+  return { type, uuid: document.uuid, source: embeddableSource(document) };
 }
 
 /**
@@ -183,6 +218,43 @@ export class MagicItem {
   }
 
   /**
+   * Identifier of the wrapped item.
+   * @returns {string}
+   */
+  get id() {
+    return this.item.id;
+  }
+
+  /**
+   * Name of the wrapped item.
+   * @returns {string}
+   */
+  get name() {
+    return this.item.name;
+  }
+
+  /**
+   * UUID of the wrapped item.
+   * @returns {string}
+   */
+  get uuid() {
+    return this.item.uuid;
+  }
+
+  /**
+   * Enable or disable the magic item mechanism of the item.
+   *
+   * A disabled item is a plain dnd5e item: the module stops applying its charges, destruction,
+   * spellbook filtering and reference snapshots to it, while the activities it already carries stay
+   * native dnd5e activities.
+   * @param {boolean} [enabled] Whether the module manages the item.
+   * @returns {Promise<void>}
+   */
+  async setEnabled(enabled = true) {
+    await this.item.update({ [`flags.${MODULE_ID}.enabled`]: Boolean(enabled) });
+  }
+
+  /**
    * Current charges and recovery profile, read from the native item uses.
    * @returns {object}
    */
@@ -258,6 +330,19 @@ export class MagicItem {
   }
 
   /**
+   * Find an entry by identifier, by name, or the entry object itself.
+   * @param {object|string} reference Entry object, activity id, table uuid or entry name.
+   * @returns {object|undefined} The entry returned by {@link MagicItem#entries}.
+   */
+  entry(reference) {
+    if (!reference) return undefined;
+    if (typeof reference === "object") return reference;
+    return (
+      this.entries.find((entry) => entry.id === reference) ?? this.entries.find((entry) => entry.name === reference)
+    );
+  }
+
+  /**
    * Build the tab entry of a flagged activity.
    * @param {object} activity The activity document.
    * @returns {object}
@@ -265,7 +350,10 @@ export class MagicItem {
   #activityEntry(activity) {
     const flags = activity.flags?.[MODULE_ID] ?? {};
     const isSpell = activity.type === "cast";
-    const link = isSpell ? linkState(activity.spell?.uuid, Boolean(flags.embedded)) : "embedded";
+    const detached = Boolean(flags.detached);
+    const link = detached ? "detached" : isSpell ? linkState(activity.spell?.uuid) : featLinkState(flags.sourceUuid);
+    // A feat is a clone, so its copy is the entry itself; every other entry stores a copy on creation.
+    const hasCopy = Boolean(flags.embedded) || !isSpell;
     const target = activity.consumption?.targets?.[0] ?? {};
 
     return {
@@ -279,7 +367,10 @@ export class MagicItem {
       spellbook: Boolean(activity.spell?.spellbook),
       usage: undefined,
       link,
-      canEmbed: isSpell && link !== "embedded" && link !== "missing",
+      detached,
+      hasCopy,
+      canEmbed: isSpell && !hasCopy && link !== "missing",
+      canDetach: isSpell && !detached && link !== "missing",
       embedded: Boolean(flags.embedded),
       uses: {
         max: String(activity.uses?.max ?? ""),
@@ -314,7 +405,8 @@ export class MagicItem {
    * @returns {object}
    */
   #tableEntry(table) {
-    const link = linkState(table.uuid, Boolean(table.embedded));
+    const detached = Boolean(table.detached);
+    const link = detached ? "detached" : linkState(table.uuid);
 
     return {
       id: table.uuid,
@@ -327,7 +419,10 @@ export class MagicItem {
       spellbook: false,
       usage: table.usage ?? "u3",
       link,
-      canEmbed: link !== "embedded" && link !== "missing",
+      detached,
+      hasCopy: Boolean(table.embedded),
+      canEmbed: !table.embedded && link !== "missing",
+      canDetach: !detached && link !== "missing",
       embedded: Boolean(table.embedded),
       uses: null,
       visibility: null,
@@ -342,8 +437,10 @@ export class MagicItem {
    * @returns {boolean}
    */
   hasSource(uuid) {
-    if (this.tables.some((table) => table.uuid === uuid)) return true;
-    return this.activities.some((activity) => activity.flags?.[MODULE_ID]?.sourceUuid === uuid);
+    if (this.tables.some((table) => table.uuid === uuid || table.sourceUuid === uuid)) return true;
+    return this.activities.some(
+      (activity) => activity.flags?.[MODULE_ID]?.sourceUuid === uuid || activity.spell?.uuid === uuid,
+    );
   }
 
   /**
@@ -366,7 +463,9 @@ export class MagicItem {
    */
   async addSpell(spell) {
     if (this.hasSource(spell.uuid)) return false;
-    await this.item.createActivity("cast", buildCastActivity(spell), { renderSheet: false });
+    const data = buildCastActivity(spell);
+    data.flags[MODULE_ID].embedded = snapshot("spell", spell);
+    await this.item.createActivity("cast", data, { renderSheet: false });
     return true;
   }
 
@@ -391,7 +490,14 @@ export class MagicItem {
   async addTable(table) {
     if (this.hasSource(table.uuid)) return false;
     const tables = [...this.tables];
-    tables.push({ uuid: table.uuid, name: table.name, img: table.img, usage: "u3", cost: "1" });
+    tables.push({
+      uuid: table.uuid,
+      name: table.name,
+      img: table.img,
+      usage: "u3",
+      cost: "1",
+      embedded: snapshot("table", table),
+    });
     await this.item.update({ [`flags.${MODULE_ID}.tables`]: tables });
     return true;
   }
@@ -440,7 +546,7 @@ export class MagicItem {
       name: document.name,
       img: document.img,
       spell: { uuid: document.uuid, level: Number(document.system?.level ?? 0) },
-      flags: { [MODULE_ID]: { embedded: false } },
+      flags: { [MODULE_ID]: { embedded: snapshot("spell", document), detached: false, sourceUuid: document.uuid } },
     });
     return true;
   }
@@ -464,6 +570,7 @@ export class MagicItem {
             img: document.img,
             usage: row.usage ?? "u3",
             cost: row.cost ?? "1",
+            embedded: snapshot("table", document),
           }
         : row,
     );
@@ -472,16 +579,108 @@ export class MagicItem {
   }
 
   /**
-   * Store a copy of every resolvable entry, detaching the item from all its external documents.
+   * Store a copy of every resolvable entry.
    * @returns {Promise<number>} How many entries now carry an embedded copy.
+   */
+  async embedEntries() {
+    let embedded = 0;
+    for (const entry of this.entries) {
+      if (entry.embedded || entry.link === "missing") continue;
+      if (await this.embedEntry(entry)) embedded += 1;
+    }
+    return embedded;
+  }
+
+  /**
+   * Cut the link of every entry, so the copy stored in the item becomes the document it uses.
+   * @returns {Promise<number>} How many entries were detached.
    */
   async detachEntries() {
     let detached = 0;
     for (const entry of this.entries) {
-      if (entry.embedded || entry.link === "missing") continue;
-      if (await this.embedEntry(entry)) detached += 1;
+      if (await this.detachEntry(entry)) detached += 1;
     }
     return detached;
+  }
+
+  /**
+   * Cut the link of an entry, forcing the stored copy to win.
+   *
+   * The linked document is the one dnd5e uses at runtime, so the only way to make the copy win is to
+   * stop pointing at the original: the copy is materialized in the `Magic Items: Embedded` world
+   * folder, the entry is repointed to it and marked as detached. `relinkEntry` attaches the entry to
+   * a document again.
+   * @param {object} entry The entry returned by {@link MagicItem#entries}.
+   * @returns {Promise<boolean>} Whether the entry was detached.
+   */
+  async detachEntry(entry) {
+    if (entry.kind === "table") return this.#detachTable(entry);
+    return this.#detachActivity(entry);
+  }
+
+  /**
+   * Detach a Cast activity by materializing its copy.
+   * @param {object} entry The entry returned by {@link MagicItem#entries}.
+   * @returns {Promise<boolean>}
+   */
+  async #detachActivity(entry) {
+    if (entry.kind !== "activity" || !entry.isSpell || entry.detached) return false;
+    const activity = this.item.system.activities.get(entry.id);
+    if (!activity) return false;
+
+    const uuid = activity.spell?.uuid;
+    const source = activity.flags?.[MODULE_ID]?.embedded?.source ?? null;
+    const data = source ?? (await this.#readSource(uuid));
+    const item = await this.#createEmbedded("Item", data);
+    if (!item) return false;
+
+    await this.item.updateActivity(entry.id, {
+      spell: { uuid: item.uuid },
+      flags: { [MODULE_ID]: { detached: true, embedded: { type: "spell", uuid, source: data } } },
+    });
+    return true;
+  }
+
+  /**
+   * Detach a stored table entry by materializing its copy.
+   * @param {object} entry The entry returned by {@link MagicItem#entries}.
+   * @returns {Promise<boolean>}
+   */
+  async #detachTable(entry) {
+    if (entry.kind !== "table") return false;
+    const index = this.tables.findIndex((table) => table.uuid === entry.id);
+    if (index < 0) return false;
+
+    const row = this.tables[index];
+    if (row.detached) return false;
+
+    const data = row.embedded?.source ?? (await this.#readSource(row.uuid));
+    const table = await this.#createEmbedded("RollTable", data);
+    if (!table) return false;
+
+    const tables = this.tables.map((candidate, position) =>
+      position === index
+        ? {
+            ...candidate,
+            uuid: table.uuid,
+            sourceUuid: row.sourceUuid ?? row.uuid,
+            embedded: { type: "table", uuid: row.uuid, source: data },
+            detached: true,
+          }
+        : candidate,
+    );
+    await this.item.update({ [`flags.${MODULE_ID}.tables`]: tables });
+    return true;
+  }
+
+  /**
+   * Read the copy of a document that is still reachable.
+   * @param {string} [uuid] The document UUID.
+   * @returns {Promise<object|null>} The embeddable source, or `null`.
+   */
+  async #readSource(uuid) {
+    const document = await resolveDocument(uuid);
+    return document ? embeddableSource(document) : null;
   }
 
   /**
@@ -495,6 +694,123 @@ export class MagicItem {
     const tables = this.tables.length;
     if (tables) await this.item.update({ [`flags.${MODULE_ID}.tables`]: [] });
     return activities.length + tables;
+  }
+
+  /**
+   * Refresh the copy of every entry from the document it was created from.
+   *
+   * Automatic synchronisation is not possible: a compendium document can change without any
+   * notification reaching the item, and a mass update is too dangerous to run unprompted. The sheet
+   * exposes this as a manual action; the entry keeps its copy when the original cannot be found.
+   * A detached entry is skipped: its copy is the document it uses, so refreshing it from the old
+   * original would undo the detach.
+   * @returns {Promise<{synced: number, orphaned: number, detached: number}>} How many entries were
+   * refreshed, how many kept their copy because the original is missing and how many were skipped
+   * because they are detached.
+   */
+  async syncEntries() {
+    const summary = { synced: 0, orphaned: 0, detached: 0 };
+    const feats = new Map();
+
+    for (const activity of this.activities) {
+      if (activity.type === "cast") {
+        if (activity.flags?.[MODULE_ID]?.detached) {
+          summary.detached += 1;
+          continue;
+        }
+        const uuid = activity.spell?.uuid;
+        const spell = await resolveDocument(uuid);
+        if (!spell) {
+          summary.orphaned += 1;
+          continue;
+        }
+        await this.item.updateActivity(activity.id, {
+          name: spell.name,
+          img: spell.img,
+          spell: { level: Number(spell.system?.level ?? 0) },
+          flags: { [MODULE_ID]: { embedded: { type: "spell", uuid, source: embeddableSource(spell) } } },
+        });
+        summary.synced += 1;
+        continue;
+      }
+
+      const sourceUuid = activity.flags?.[MODULE_ID]?.sourceUuid;
+      if (!sourceUuid) continue;
+      feats.set(sourceUuid, [...(feats.get(sourceUuid) ?? []), activity]);
+    }
+
+    for (const [uuid, rows] of feats) {
+      const feat = await resolveDocument(uuid);
+      if (!feat) {
+        summary.orphaned += rows.length;
+        continue;
+      }
+      await this.#refreshFeat(feat, rows);
+      summary.synced += rows.length;
+    }
+
+    const tables = [];
+    let changed = false;
+    for (const table of this.tables) {
+      if (table.detached) {
+        summary.detached += 1;
+        tables.push(table);
+        continue;
+      }
+      const document = await resolveDocument(table.uuid);
+      if (!document) {
+        summary.orphaned += 1;
+        tables.push(table);
+        continue;
+      }
+      tables.push({
+        ...table,
+        name: document.name,
+        img: document.img,
+        embedded: { type: "table", uuid: table.uuid, source: embeddableSource(document) },
+      });
+      changed = true;
+      summary.synced += 1;
+    }
+    if (changed) await this.item.update({ [`flags.${MODULE_ID}.tables`]: tables });
+
+    return summary;
+  }
+
+  /**
+   * Rebuild the activities cloned from a feat.
+   *
+   * A feat is stored as a clone rather than as a reference, so refreshing it means recreating the
+   * activities; the per-entry settings (cost, uses, visibility) are kept by position.
+   * @param {object} feat The current feat document.
+   * @param {object[]} rows The activities cloned from the feat.
+   * @returns {Promise<void>}
+   */
+  async #refreshFeat(feat, rows) {
+    const ordered = [...rows].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
+    const previous = ordered.map((row) => {
+      const source = row.toObject?.() ?? {};
+      const target = source.consumption?.targets?.[0] ?? row.consumption?.targets?.[0] ?? {};
+      return {
+        cost: String(target.value ?? "1"),
+        scaling: target.scaling ?? null,
+        uses: source.uses ?? row.uses ?? null,
+        visibility: source.visibility ?? row.visibility ?? null,
+        requireEquipped: Boolean(row.flags?.[MODULE_ID]?.requireEquipped),
+      };
+    });
+
+    for (const row of ordered) await this.item.deleteActivity(row.id);
+
+    const data = buildFeatActivities(feat, { cost: previous[0]?.cost ?? "1" });
+    for (const [index, entry] of data.entries()) {
+      const kept = previous[index];
+      if (kept?.uses) entry.uses = kept.uses;
+      if (kept?.visibility) entry.visibility = kept.visibility;
+      if (kept?.scaling) entry.consumption.targets[0].scaling = kept.scaling;
+      if (kept?.requireEquipped) entry.flags[MODULE_ID].requireEquipped = true;
+      await this.item.createActivity(entry.type, entry, { renderSheet: false });
+    }
   }
 
   /**
@@ -704,6 +1020,8 @@ export class MagicItem {
    *
    * Deleting a spell or a roll table from the world (or from a compendium) would otherwise leave
    * every magic item that uses it with a broken reference; the snapshot keeps those items working.
+   * An entry that already carries a copy is refreshed from the deleted document, which is the last
+   * chance to capture its final state.
    * @param {string} uuid The UUID of the deleted document.
    * @param {object} document The deleted document, still readable in memory.
    * @returns {Promise<boolean>} Whether a reference was snapshotted.
@@ -714,14 +1032,13 @@ export class MagicItem {
 
     for (const activity of this.activities) {
       if (activity.type !== "cast" || activity.spell?.uuid !== uuid) continue;
-      if (activity.flags?.[MODULE_ID]?.embedded) continue;
       await this.item.updateActivity(activity.id, {
         flags: { [MODULE_ID]: { embedded: { type: "spell", uuid, source: embeddableSource(document) } } },
       });
       changed = true;
     }
 
-    const index = this.tables.findIndex((row) => row.uuid === uuid && !row.embedded);
+    const index = this.tables.findIndex((row) => row.uuid === uuid);
     if (index >= 0) {
       const tables = this.tables.map((row, position) =>
         position === index ? { ...row, embedded: { type: "table", uuid, source: embeddableSource(document) } } : row,

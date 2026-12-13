@@ -1,17 +1,17 @@
 /**
- * Initialize the client diagnostics and expose the API to macros.
+ * Apply the saved logging preference.
  * @module
  */
 
-import { moduleApi } from "../api.js";
 import { initializeSettings } from "../settings.js";
 
 /**
- * Apply the saved logging preference and publish the legacy global alias.
+ * Apply the saved logging preference.
+ *
+ * The module API is exposed only on `game.modules.get("magicitems").api`; no global alias is
+ * published, so a macro reads it from the module registry.
  * @returns {void}
  */
 export function onSetup() {
   initializeSettings();
-  // Retained for macros written against the original Magic Items API.
-  globalThis.MagicItems = moduleApi;
 }

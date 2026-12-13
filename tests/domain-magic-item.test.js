@@ -91,6 +91,7 @@ function createItem({
     updates: [],
     activityUpdates: [],
     deletedActivities: [],
+    createdActivities: [],
     sourceUpdates: [],
     system: {
       uses,
@@ -110,6 +111,10 @@ function createItem({
     async deleteActivity(activityId) {
       this.deletedActivities.push(activityId);
       return this;
+    },
+    async createActivity(type, data, { renderSheet = true } = {}) {
+      this.createdActivities.push({ type, data, renderSheet });
+      return data;
     },
     updateSource(data) {
       this.sourceUpdates.push(data);
@@ -446,7 +451,7 @@ test("setRecovery keeps the stored profile and defaults the recharge formula", a
     { "system.uses.recovery": [{ period: "dawn", type: "loseAll", formula: "" }] },
   ]);
 });
-test("entries report where the referenced document lives", (t) => {
+test("entries report where the referenced document lives and the missing state wins over a copy", (t) => {
   installFoundry(t, {
     uuidDocuments: {
       "Compendium.dnd5e.spells.Item.fire": { pack: "dnd5e.spells" },
@@ -474,11 +479,12 @@ test("entries report where the referenced document lives", (t) => {
   assert.deepEqual(
     Array.from(entries, ([id, entry]) => [id, entry.link]),
     [
-      ["feat", "embedded"],
+      ["feat", "missing"],
       ["compendium", "compendium"],
       ["world", "world"],
       ["missing", "missing"],
-      ["embedded", "embedded"],
+      // The entry keeps its copy, but the LED must still report that the original is gone.
+      ["embedded", "missing"],
       ["RollTable.a", "missing"],
     ],
   );
@@ -720,7 +726,7 @@ test("materializeEmbedded leaves the references that still resolve untouched", a
   assert.deepEqual(item.updates, []);
 });
 
-test("relinkEntry points a cast activity at another spell and clears the snapshot", async (t) => {
+test("relinkEntry points a cast activity at another spell and stores its copy", async (t) => {
   installFoundry(t);
   const item = createItem({
     activities: [
@@ -734,7 +740,14 @@ test("relinkEntry points a cast activity at another spell and clears the snapsho
 
   const relinked = await new MagicItem(item).relinkEntry(
     { id: "cast", kind: "activity", isSpell: true },
-    { type: "spell", name: "Fireball", img: "icons/fire.webp", uuid: "Item.fire", system: { level: 3 } },
+    {
+      type: "spell",
+      name: "Fireball",
+      img: "icons/fire.webp",
+      uuid: "Item.fire",
+      system: { level: 3 },
+      toObject: () => ({ name: "Fireball", system: { level: 3 } }),
+    },
   );
 
   assert.equal(relinked, true);
@@ -745,7 +758,13 @@ test("relinkEntry points a cast activity at another spell and clears the snapsho
         name: "Fireball",
         img: "icons/fire.webp",
         spell: { uuid: "Item.fire", level: 3 },
-        flags: { [MODULE_ID]: { embedded: false } },
+        flags: {
+          [MODULE_ID]: {
+            embedded: { type: "spell", uuid: "Item.fire", source: { name: "Fireball", system: { level: 3 } } },
+            detached: false,
+            sourceUuid: "Item.fire",
+          },
+        },
       },
     },
   ]);
@@ -762,7 +781,7 @@ test("relinkEntry refuses a document that cannot replace the entry", async (t) =
   assert.deepEqual(item.activityUpdates, []);
 });
 
-test("detachEntries embeds every entry that still resolves", async (t) => {
+test("embedEntries stores the copy of every entry that still resolves", async (t) => {
   installFoundry(t, {
     uuidDocuments: {
       "Compendium.dnd5e.spells.Item.web": { toObject: () => ({ name: "Web" }) },
@@ -778,7 +797,7 @@ test("detachEntries embeds every entry that still resolves", async (t) => {
     flags: { tables: [{ uuid: "RollTable.a", name: "Table", cost: "1" }] },
   });
 
-  assert.equal(await new MagicItem(item).detachEntries(), 2);
+  assert.equal(await new MagicItem(item).embedEntries(), 2);
   assert.deepEqual(
     item.activityUpdates.map((entry) => entry.activityId),
     ["cast"],
@@ -803,6 +822,143 @@ test("clearEntries removes the flagged activities and the stored tables", async 
   assert.deepEqual(item.updates, [{ [`flags.${MODULE_ID}.tables`]: [] }]);
 });
 
+test("syncEntries refreshes the copies and keeps the orphaned entries", async (t) => {
+  installFoundry(t, {
+    uuidDocuments: {
+      "Compendium.dnd5e.spells.Item.web": {
+        name: "Web 2",
+        img: "icons/web.webp",
+        system: { level: 3 },
+        toObject: () => ({ name: "Web 2", system: { level: 3 } }),
+      },
+      "RollTable.a": { name: "Table 2", img: "icons/table.webp", toObject: () => ({ name: "Table 2" }) },
+    },
+  });
+  const item = createItem({
+    activities: [
+      createActivity({ id: "cast", uuid: "Compendium.dnd5e.spells.Item.web" }),
+      createActivity({ id: "lost", uuid: "Item.lost" }),
+    ],
+    flags: {
+      tables: [
+        { uuid: "RollTable.a", name: "Table", cost: "2" },
+        { uuid: "RollTable.gone", name: "Gone", cost: "1" },
+      ],
+    },
+  });
+
+  assert.deepEqual(await new MagicItem(item).syncEntries(), { synced: 2, orphaned: 2, detached: 0 });
+  assert.deepEqual(item.activityUpdates, [
+    {
+      activityId: "cast",
+      data: {
+        name: "Web 2",
+        img: "icons/web.webp",
+        spell: { level: 3 },
+        flags: {
+          [MODULE_ID]: {
+            embedded: {
+              type: "spell",
+              uuid: "Compendium.dnd5e.spells.Item.web",
+              source: { name: "Web 2", system: { level: 3 } },
+            },
+          },
+        },
+      },
+    },
+  ]);
+  assert.deepEqual(item.updates, [
+    {
+      [`flags.${MODULE_ID}.tables`]: [
+        {
+          uuid: "RollTable.a",
+          name: "Table 2",
+          img: "icons/table.webp",
+          cost: "2",
+          embedded: { type: "table", uuid: "RollTable.a", source: { name: "Table 2" } },
+        },
+        { uuid: "RollTable.gone", name: "Gone", cost: "1" },
+      ],
+    },
+  ]);
+});
+
+test("syncEntries rebuilds the activities cloned from a feat", async (t) => {
+  installFoundry(t, {
+    uuidDocuments: {
+      "Item.feat": {
+        uuid: "Item.feat",
+        name: "Shield Master",
+        img: "icons/feat.webp",
+        system: { description: { value: "Bash" } },
+      },
+    },
+  });
+  const item = createItem({
+    activities: [
+      createActivity({
+        id: "bash",
+        type: "utility",
+        name: "Bash",
+        cost: "2",
+        sourceUuid: "Item.feat",
+        visibility: { requireAttunement: true },
+      }),
+    ],
+  });
+
+  assert.deepEqual(await new MagicItem(item).syncEntries(), { synced: 1, orphaned: 0, detached: 0 });
+  assert.deepEqual(item.deletedActivities, ["bash"]);
+  assert.equal(item.createdActivities.length, 1);
+  assert.equal(item.createdActivities[0].type, "utility");
+  assert.equal(item.createdActivities[0].renderSheet, false);
+  assert.equal(item.createdActivities[0].data.name, "Shield Master");
+  assert.equal(item.createdActivities[0].data.img, "icons/feat.webp");
+  assert.equal(item.createdActivities[0].data.consumption.targets[0].value, "2");
+  assert.deepEqual(item.createdActivities[0].data.visibility, { requireAttunement: true });
+  assert.deepEqual(item.createdActivities[0].data.flags[MODULE_ID].sourceUuid, "Item.feat");
+});
+
+test("syncEntries keeps the feat copy when the feat cannot be found", async (t) => {
+  installFoundry(t);
+  const item = createItem({
+    activities: [createActivity({ id: "bash", type: "utility", sourceUuid: "Item.gone" })],
+  });
+
+  assert.deepEqual(await new MagicItem(item).syncEntries(), { synced: 0, orphaned: 1, detached: 0 });
+  assert.deepEqual(item.deletedActivities, []);
+  assert.deepEqual(item.createdActivities, []);
+});
+
+test("an entry whose original is gone reports the missing state even with a copy", (t) => {
+  installFoundry(t, {
+    uuidDocuments: { "Compendium.dnd5e.spells.Item.web": { pack: "dnd5e.spells" } },
+  });
+  const item = createItem({
+    activities: [
+      createActivity({
+        id: "gone",
+        uuid: "Item.gone",
+        extraFlags: { embedded: { type: "spell", source: { name: "Gone" } } },
+      }),
+      createActivity({
+        id: "kept",
+        uuid: "Compendium.dnd5e.spells.Item.web",
+        extraFlags: { embedded: { type: "spell", source: { name: "Web" } } },
+      }),
+      createActivity({ id: "feat", type: "utility", sourceUuid: "Item.feat" }),
+    ],
+  });
+  const entries = new Map(new MagicItem(item).entries.map((entry) => [entry.id, entry]));
+
+  assert.equal(entries.get("gone").link, "missing");
+  assert.equal(entries.get("kept").link, "compendium");
+  assert.equal(entries.get("feat").link, "missing");
+  assert.equal(entries.get("kept").hasCopy, true);
+  assert.equal(entries.get("feat").hasCopy, true);
+  assert.equal(entries.get("gone").hasCopy, true);
+});
+
 test("relinkEntry rewrites the stored table row without its snapshot", async (t) => {
   installFoundry(t);
   const item = createItem({
@@ -821,14 +977,77 @@ test("relinkEntry rewrites the stored table row without its snapshot", async (t)
 
   const relinked = await new MagicItem(item).relinkEntry(
     { id: "RollTable.gone", kind: "table" },
-    { documentName: "RollTable", uuid: "RollTable.new", name: "New", img: "icons/table.webp" },
+    {
+      documentName: "RollTable",
+      uuid: "RollTable.new",
+      name: "New",
+      img: "icons/table.webp",
+      toObject: () => ({ name: "New", results: [] }),
+    },
   );
 
   assert.equal(relinked, true);
   assert.deepEqual(item.updates, [
     {
       [`flags.${MODULE_ID}.tables`]: [
-        { uuid: "RollTable.new", name: "New", img: "icons/table.webp", usage: "u3", cost: "2" },
+        {
+          uuid: "RollTable.new",
+          name: "New",
+          img: "icons/table.webp",
+          usage: "u3",
+          cost: "2",
+          embedded: { type: "table", uuid: "RollTable.new", source: { name: "New", results: [] } },
+        },
+      ],
+    },
+  ]);
+});
+
+test("addSpell stores the copy of the spell in the new cast activity", async (t) => {
+  installFoundry(t);
+  const item = createItem({});
+  const spell = {
+    uuid: "Compendium.dnd5e.spells.Item.fire",
+    name: "Fireball",
+    img: "icons/fire.webp",
+    system: { level: 3, properties: ["mgc", "vocal"] },
+    toObject: () => ({ _id: "fire", _stats: {}, name: "Fireball", system: { level: 3 } }),
+  };
+
+  assert.equal(await new MagicItem(item).addSpell(spell), true);
+  assert.equal(item.createdActivities.length, 1);
+  const [created] = item.createdActivities;
+  assert.equal(created.type, "cast");
+  assert.equal(created.renderSheet, false);
+  assert.deepEqual(created.data.flags[MODULE_ID].embedded, {
+    type: "spell",
+    uuid: "Compendium.dnd5e.spells.Item.fire",
+    source: { name: "Fireball", system: { level: 3 } },
+  });
+});
+
+test("addTable stores the copy of the table in the new row", async (t) => {
+  installFoundry(t);
+  const item = createItem({});
+  const table = {
+    uuid: "RollTable.loot",
+    name: "Loot",
+    img: "icons/loot.webp",
+    toObject: () => ({ _id: "loot", name: "Loot", results: [] }),
+  };
+
+  assert.equal(await new MagicItem(item).addTable(table), true);
+  assert.deepEqual(item.updates, [
+    {
+      [`flags.${MODULE_ID}.tables`]: [
+        {
+          uuid: "RollTable.loot",
+          name: "Loot",
+          img: "icons/loot.webp",
+          usage: "u3",
+          cost: "1",
+          embedded: { type: "table", uuid: "RollTable.loot", source: { name: "Loot", results: [] } },
+        },
       ],
     },
   ]);
@@ -860,6 +1079,37 @@ test("snapshotReference stores a copy of a deleted document in the matching entr
   assert.equal(await new MagicItem(item).snapshotReference("Item.unknown", deleted), false);
 });
 
+test("snapshotReference refreshes the copy of an entry that already carries one", async (t) => {
+  installFoundry(t);
+  const item = createItem({
+    activities: [
+      createActivity({
+        id: "cast",
+        uuid: "Item.gone",
+        extraFlags: { embedded: { type: "spell", uuid: "Item.gone", source: { name: "Old" } } },
+      }),
+    ],
+    flags: {
+      tables: [
+        {
+          uuid: "RollTable.gone",
+          name: "Table",
+          cost: "1",
+          embedded: { type: "table", uuid: "RollTable.gone", source: { name: "Old" } },
+        },
+      ],
+    },
+  });
+
+  const deleted = { uuid: "Item.gone", toObject: () => ({ name: "Final" }) };
+  assert.equal(await new MagicItem(item).snapshotReference("Item.gone", deleted), true);
+  assert.equal(item.activityUpdates[0].data.flags[MODULE_ID].embedded.source.name, "Final");
+
+  const table = { uuid: "RollTable.gone", toObject: () => ({ name: "Final Table" }) };
+  assert.equal(await new MagicItem(item).snapshotReference("RollTable.gone", table), true);
+  assert.equal(item.updates[0][`flags.${MODULE_ID}.tables`][0].embedded.source.name, "Final Table");
+});
+
 test("snapshotReferences scans the world and actor items and skips the deleted document", async (t) => {
   installFoundry(t);
   const deleted = { uuid: "Item.gone", toObject: () => ({ name: "Gone" }) };
@@ -884,4 +1134,169 @@ test("snapshotReferences scans the world and actor items and skips the deleted d
   assert.equal(actorItem.activityUpdates.length, 1);
   assert.deepEqual(disabled.activityUpdates, []);
   assert.deepEqual(unrelated.activityUpdates, []);
+});
+
+test("detachEntry materializes the copy and repoints the cast activity", async (t) => {
+  const { created } = installFoundry(t);
+  const source = { name: "Web", system: { level: 2 } };
+  const item = createItem({
+    activities: [
+      createActivity({
+        id: "cast",
+        uuid: "Compendium.dnd5e.spells.Item.web",
+        extraFlags: {
+          embedded: { type: "spell", uuid: "Compendium.dnd5e.spells.Item.web", source },
+        },
+      }),
+    ],
+  });
+
+  assert.equal(await new MagicItem(item).detachEntry({ id: "cast", kind: "activity", isSpell: true }), true);
+  assert.deepEqual(created, [{ type: "Item", data: { ...source, folder: "folder-Item" } }]);
+  assert.deepEqual(item.activityUpdates, [
+    {
+      activityId: "cast",
+      data: {
+        spell: { uuid: "Item.embedded-1" },
+        flags: {
+          [MODULE_ID]: {
+            detached: true,
+            embedded: { type: "spell", uuid: "Compendium.dnd5e.spells.Item.web", source },
+          },
+        },
+      },
+    },
+  ]);
+});
+
+test("detachEntry materializes the table copy and records the original uuid", async (t) => {
+  const { created } = installFoundry(t);
+  const source = { name: "Table", results: [] };
+  const item = createItem({
+    flags: {
+      tables: [
+        {
+          uuid: "RollTable.a",
+          name: "Table",
+          cost: "2",
+          embedded: { type: "table", uuid: "RollTable.a", source },
+        },
+      ],
+    },
+  });
+
+  assert.equal(await new MagicItem(item).detachEntry({ id: "RollTable.a", kind: "table" }), true);
+  assert.deepEqual(created, [{ type: "RollTable", data: { ...source, folder: "folder-RollTable" } }]);
+  assert.deepEqual(item.updates, [
+    {
+      [`flags.${MODULE_ID}.tables`]: [
+        {
+          uuid: "RollTable.embedded-1",
+          name: "Table",
+          cost: "2",
+          sourceUuid: "RollTable.a",
+          embedded: { type: "table", uuid: "RollTable.a", source },
+          detached: true,
+        },
+      ],
+    },
+  ]);
+});
+
+test("detachEntry refuses an entry without a copy or a reachable document", async (t) => {
+  const { created } = installFoundry(t);
+  const item = createItem({
+    activities: [
+      createActivity({ id: "lost", uuid: "Item.gone" }),
+      createActivity({ id: "done", uuid: "Item.copy", extraFlags: { detached: true } }),
+    ],
+  });
+  const magicItem = new MagicItem(item);
+
+  assert.equal(await magicItem.detachEntry({ id: "lost", kind: "activity", isSpell: true }), false);
+  assert.equal(await magicItem.detachEntry({ id: "done", kind: "activity", isSpell: true }), false);
+  assert.deepEqual(created, []);
+  assert.deepEqual(item.activityUpdates, []);
+});
+
+test("detachEntries detaches every entry that still points at a document", async (t) => {
+  installFoundry(t);
+  const item = createItem({
+    activities: [
+      createActivity({
+        id: "cast",
+        uuid: "Item.web",
+        extraFlags: { embedded: { type: "spell", source: { name: "Web" } } },
+      }),
+      createActivity({ id: "lost", uuid: "Item.gone" }),
+    ],
+  });
+
+  assert.equal(await new MagicItem(item).detachEntries(), 1);
+  assert.deepEqual(
+    item.activityUpdates.map((entry) => entry.activityId),
+    ["cast"],
+  );
+});
+
+test("syncEntries leaves the detached entries alone", async (t) => {
+  installFoundry(t, {
+    uuidDocuments: { "Item.copy": { name: "Copy", toObject: () => ({ name: "Copy" }) } },
+  });
+  const item = createItem({
+    activities: [
+      createActivity({
+        id: "cast",
+        uuid: "Item.copy",
+        extraFlags: { detached: true, embedded: { type: "spell", source: { name: "Copy" } } },
+      }),
+    ],
+    flags: { tables: [{ uuid: "RollTable.copy", name: "Table", detached: true }] },
+  });
+
+  assert.deepEqual(await new MagicItem(item).syncEntries(), { synced: 0, orphaned: 0, detached: 2 });
+  assert.deepEqual(item.activityUpdates, []);
+  assert.deepEqual(item.updates, []);
+});
+
+test("a detached entry reports its own copy instead of the link state", (t) => {
+  installFoundry(t);
+  const item = createItem({
+    activities: [
+      createActivity({
+        id: "cast",
+        uuid: "Item.copy",
+        extraFlags: { detached: true, embedded: { type: "spell" } },
+      }),
+    ],
+    flags: { tables: [{ uuid: "RollTable.copy", name: "Table", detached: true, embedded: { type: "table" } }] },
+  });
+  const entries = new Map(new MagicItem(item).entries.map((entry) => [entry.id, entry]));
+
+  assert.equal(entries.get("cast").link, "detached");
+  assert.equal(entries.get("cast").detached, true);
+  assert.equal(entries.get("cast").canDetach, false);
+  assert.equal(entries.get("RollTable.copy").link, "detached");
+  assert.equal(entries.get("RollTable.copy").canDetach, false);
+});
+
+test("entry resolves an entry by identifier, name or object", (t) => {
+  installFoundry(t);
+  const item = createItem({ activities: [createActivity({ id: "cast", name: "Fireball" })] });
+  const magicItem = new MagicItem(item);
+  const [entry] = magicItem.entries;
+
+  assert.equal(magicItem.entry("cast").id, "cast");
+  assert.equal(magicItem.entry("Fireball").id, "cast");
+  assert.equal(magicItem.entry(entry), entry);
+  assert.equal(magicItem.entry("missing"), undefined);
+  assert.equal(magicItem.entry(null), undefined);
+});
+
+test("setEnabled stores the flag that decides whether the module manages the item", async (t) => {
+  installFoundry(t);
+  const item = createItem({});
+
+  await new MagicItem(item).setEnabled(false);
+  assert.deepEqual(item.updates, [{ [`flags.${MODULE_ID}.enabled`]: false }]);
 });

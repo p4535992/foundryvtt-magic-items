@@ -20,6 +20,7 @@ const LINK_STATES = Object.freeze({
   compendium: { icon: "fa-book", label: "EntryLinkCompendium" },
   world: { icon: "fa-globe", label: "EntryLinkWorld" },
   embedded: { icon: "fa-box-archive", label: "EntryLinkEmbedded" },
+  detached: { icon: "fa-scissors", label: "EntryLinkDetached" },
   missing: { icon: "fa-link-slash", label: "EntryLinkMissing" },
 });
 
@@ -184,8 +185,15 @@ export class MagicItemTab {
         render();
         return;
       }
+      if (action === "magicitems-sync") {
+        const { synced, orphaned, detached } = await magicItem.syncEntries();
+        ui.notifications?.info(game.i18n.format(translationKey("SheetSyncResult"), { synced, orphaned, detached }));
+        render();
+        return;
+      }
       if (action === "magicitems-detach-all") {
-        await magicItem.detachEntries();
+        const detached = await magicItem.detachEntries();
+        ui.notifications?.info(game.i18n.format(translationKey("SheetDetachResult"), { detached }));
         render();
         return;
       }
@@ -198,6 +206,7 @@ export class MagicItemTab {
       if (action === "magicitems-remove") await magicItem.removeEntry(entry);
       else if (action === "magicitems-spellbook") await magicItem.toggleSpellbook(entry);
       else if (action === "magicitems-embed") await magicItem.embedEntry(entry);
+      else if (action === "magicitems-detach") await magicItem.detachEntry(entry);
       else if (action === "magicitems-options") await MagicItemTab.openEntryOptions(magicItem, entry);
       else return;
 
@@ -344,6 +353,8 @@ export class MagicItemTab {
    * @returns {Promise<boolean>} Whether the item changed.
    */
   static async onDrop({ event, magicItem }) {
+    if (!magicItem.enabled) return false;
+
     let data;
     try {
       data = JSON.parse(event.dataTransfer.getData("text/plain"));

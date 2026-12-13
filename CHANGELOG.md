@@ -10,11 +10,15 @@
 - Entry link indicator: book for a compendium document, globe for a world document, box for an embedded copy, link slash when the reference is missing.
 - Embedded references: the download button stores a snapshot of the referenced spell or table in the item, and `createItem` recreates it in the `Magic Items: Embedded` world folder when the original document is missing, so the item travels without its compendium.
 - `requireEquipped` entry visibility applied to the actor spellbook through `dnd5e.prepareSheetContext`, since dnd5e 6 enforces attunement, identification and magic but has no equipped requirement.
+- Deleting a spell or a table used by a magic item stores a copy of it in the item (`deleteItem`/`deleteRollTable` hooks and `MagicItem.snapshotReferences()`), so the item keeps working instead of showing a broken reference; the world setting `Keep a copy of deleted references` (`autoEmbed`) turns this off.
+- Dropping a spell or a table on an existing entry row re-links that entry (`MagicItem#relinkEntry`) instead of adding a second one, which repairs a missing reference without rebuilding the item.
+- Legend buttons to detach every entry at once (`detachEntries()`, storing a copy of each document) and to remove every entry after a confirmation (`clearEntries()`).
+- Compendium icons aligned with the dnd5e 6 assets: the monster results of `Random Animal` use the system tokens and the `Wand of Wonder Effects` results use the system d20 icon instead of the generic Foundry placeholders.
 
 ### Changed
 
 - Requires Foundry 14 (verified 14.371) and dnd5e 6.1.2; the build, packaging and quality gate follow the module template (`npm run check`).
-- Only two settings remain: `Hide Settings Tab From Players` (world) and `Debug` (client). Charges, recovery, destruction and the entry list are configured per item in the Magic Item tab.
+- Three settings remain: `Keep a copy of deleted references` (`autoEmbed`, world), `Hide Settings Tab From Players` (world) and `Debug` (client). Charges, recovery, destruction and the entry list are configured per item in the Magic Item tab.
 - Version numbering restarts at `14.0.0` to align the release tag with the Foundry 14 line; the 4.x history is preserved below.
 - README rebuilt on the standard project header (badges, Patreon), with screenshots regenerated from the new UI, the actor sheet section documented as the "Additional Spells" list plus the item Activities tab, and a comparison table of what the module adds over the base dnd5e system; references to earlier game-system versions were removed.
 

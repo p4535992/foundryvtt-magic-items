@@ -184,6 +184,16 @@ export class MagicItemTab {
         render();
         return;
       }
+      if (action === "magicitems-detach-all") {
+        await magicItem.detachEntries();
+        render();
+        return;
+      }
+      if (action === "magicitems-remove-all") {
+        if (await MagicItemTab.confirmRemoveAll(magicItem)) await magicItem.clearEntries();
+        render();
+        return;
+      }
       if (!entry) return;
       if (action === "magicitems-remove") await magicItem.removeEntry(entry);
       else if (action === "magicitems-spellbook") await magicItem.toggleSpellbook(entry);
@@ -239,10 +249,24 @@ export class MagicItemTab {
       }
     });
 
-    section.addEventListener("dragover", (event) => event.preventDefault());
+    section.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      const row = event.target.closest?.("[data-entry-id]") ?? null;
+      for (const entry of section.querySelectorAll(".magicitems-entry")) {
+        entry.classList.toggle("magicitems-entry--drop", entry === row);
+      }
+    });
+    section.addEventListener("dragleave", () => {
+      for (const entry of section.querySelectorAll(".magicitems-entry--drop")) {
+        entry.classList.remove("magicitems-entry--drop");
+      }
+    });
     section.addEventListener("drop", async (event) => {
       event.preventDefault();
       event.stopPropagation();
+      for (const entry of section.querySelectorAll(".magicitems-entry--drop")) {
+        entry.classList.remove("magicitems-entry--drop");
+      }
       if (await MagicItemTab.onDrop({ event, magicItem })) render();
     });
   }
@@ -313,11 +337,11 @@ export class MagicItemTab {
   }
 
   /**
-   * Add a dropped spell, feat or roll table to the magic item.
+   * Add a dropped spell, feat or roll table to the magic item, or re-link the entry it was dropped on.
    * @param {object} params The drop parameters.
    * @param {DragEvent} params.event The drop event.
    * @param {MagicItem} params.magicItem The magic item configuration.
-   * @returns {Promise<boolean>} Whether an entry was added.
+   * @returns {Promise<boolean>} Whether the item changed.
    */
   static async onDrop({ event, magicItem }) {
     let data;
@@ -328,6 +352,31 @@ export class MagicItemTab {
     }
 
     const entity = data.uuid ? await fromUuid(data.uuid) : null;
+    if (!entity) return false;
+
+    const row = event.target.closest?.("[data-entry-id]");
+    if (row) {
+      const entry = magicItem.entries.find((candidate) => candidate.id === row.dataset.entryId);
+      if (!entry) return false;
+      if (await magicItem.relinkEntry(entry, entity)) return true;
+      ui.notifications?.warn(game.i18n.localize(translationKey("EntryRelinkUnsupported")));
+      return false;
+    }
+
     return magicItem.addEntity(entity);
+  }
+
+  /**
+   * Ask for confirmation before removing every entry of the item.
+   * @param {MagicItem} magicItem The magic item configuration.
+   * @returns {Promise<boolean>} Whether the entries should be removed.
+   */
+  static async confirmRemoveAll(magicItem) {
+    return foundry.applications.api.DialogV2.confirm({
+      window: { title: game.i18n.localize(translationKey("SheetRemoveAllTitle")) },
+      content: `<p>${game.i18n.format(translationKey("SheetRemoveAllConfirm"), { name: magicItem.item.name })}</p>`,
+      modal: true,
+      rejectClose: false,
+    });
   }
 }

@@ -92,7 +92,7 @@ test("lifecycle exposes the public API and active socket after services are read
   assert.ok(installedModule.api instanceof ModuleApi);
   assert.deepEqual(
     registered.map(({ namespace, key }) => ({ namespace, key })),
-    ["hideFromPlayers", "debug"].map((key) => ({ namespace: MODULE_ID, key })),
+    ["autoEmbed", "hideFromPlayers", "debug"].map((key) => ({ namespace: MODULE_ID, key })),
   );
   assert.equal(typeof renderHooks.get("renderSettingsConfig"), "function");
   assert.deepEqual(reads, []);

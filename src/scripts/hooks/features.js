@@ -7,6 +7,7 @@ import { MODULE_ID, MODULE_PATH, translationKey } from "../constants.js";
 import { MagicItem } from "../domain/magic-item.js";
 import { MagicItemTab } from "../features/magic-items/tab.js";
 import { logger } from "../logger.js";
+import { SETTING_KEYS } from "../settings.js";
 
 /** Tidy 5e Sheets API captured when the module announces readiness. */
 let tidyApi;
@@ -144,6 +145,34 @@ function registerEmbeddedHooks() {
 }
 
 /**
+ * Snapshot a deleted document into the magic items that reference it.
+ *
+ * Without the snapshot a spell or a table deleted from the world (or from a compendium) would leave
+ * every item that uses it with a broken reference, so the item keeps a copy and stays self-contained.
+ * @param {object} document The deleted item or roll table.
+ * @returns {void}
+ */
+function snapshotDeletedReferences(document) {
+  if (!game.user?.isGM) return;
+  if (!game.settings.get(MODULE_ID, SETTING_KEYS.autoEmbed)) return;
+
+  MagicItem.snapshotReferences(document)
+    .then((count) => {
+      if (count) logger.info(`Embedded the reference to ${document.name} in ${count} item(s).`);
+    })
+    .catch((error) => logger.warn(`Could not embed the references to ${document.name}.`, error));
+}
+
+/**
+ * Keep the items working when a referenced document disappears.
+ * @returns {void}
+ */
+function registerOrphanHooks() {
+  Hooks.on("deleteItem", snapshotDeletedReferences);
+  Hooks.on("deleteRollTable", snapshotDeletedReferences);
+}
+
+/**
  * Register every Magic Items feature hook once.
  * @returns {void}
  */
@@ -154,4 +183,5 @@ export function registerFeatureHooks() {
   registerDestructionHooks();
   registerSpellbookHooks();
   registerEmbeddedHooks();
+  registerOrphanHooks();
 }

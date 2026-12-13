@@ -96,10 +96,38 @@ An embedded copy is a snapshot of the source document without `_id`, `_key`, `_s
 `ownership` and `sort`. On `createItem` the module recreates the snapshot in the `Magic Items: Embedded`
 world folder when the referenced document no longer resolves, then repoints `spell.uuid` or the table row.
 
+The snapshot is also written when the referenced document is deleted: the `deleteItem` and
+`deleteRollTable` hooks call `MagicItem.snapshotReferences()`, which scans the world and actor items and
+stores a copy in every item that still points at the deleted document. The world setting `autoEmbed`
+(`Keep a copy of deleted references`, enabled by default) controls this behaviour.
+
 ```js
 const item = actor.items.getName("Staff of Power");
 await item.system.activities.getName("Fireball").use();
 ```
+
+## Entry operations
+
+`MagicItem` exposes the same operations used by the tab, so a macro can repair or detach an entry:
+
+```js
+import { MagicItem } from "/modules/magicitems/scripts/domain/magic-item.js";
+
+const magicItem = new MagicItem(actor.items.getName("Wand of Sparks"));
+const [entry] = magicItem.entries;
+
+await magicItem.relinkEntry(entry, game.items.getName("Fireball")); // re-link a broken entry
+await magicItem.detachEntries(); // embed a copy of every resolvable entry
+await magicItem.clearEntries(); // remove every entry from the item
+```
+
+| Method                                   | Effect                                                                                            |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `relinkEntry(entry, document)`           | Points a cast entry at another spell, or a table entry at another table, and clears the snapshot. |
+| `detachEntries()`                        | Embeds a copy of every entry that still resolves, skipping the embedded and the missing ones.     |
+| `clearEntries()`                         | Deletes the flagged activities and empties `flags.magicitems.tables`.                             |
+| `snapshotReference(uuid, document)`      | Stores the copy of a single deleted document in the matching entries of this item.                |
+| `MagicItem.snapshotReferences(document)` | Scans the world and actor items and snapshots a deleted document into every item that uses it.    |
 
 ## Sheet integration
 

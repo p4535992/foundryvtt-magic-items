@@ -169,6 +169,13 @@ used:
 - The **download** button embeds a copy of the referenced spell or table inside the item. The item then works
   without the compendium it was built from: when it is imported into a world where the original document is
   missing, the module recreates it in the `Magic Items: Embedded` folder and repoints the entry.
+- The **box** button in the legend detaches every entry at once, and the **trash** button removes them all after a
+  confirmation.
+- Dropping a spell or a table **on an existing row** re-links that entry instead of adding a second one: a red
+  (missing) reference is repaired by dropping the replacement document on it.
+- When a spell or a table used by a magic item is deleted from the world or from a compendium, the module stores a
+  copy of it in the item, so the item keeps working instead of showing a broken reference. The
+  `Keep a copy of deleted references` setting turns this off.
 - The **sliders** button opens the entry options: per-entry limited uses and recovery, the visibility
   requirements (equipped, identified, attuned, magical), the attack and save override of a cast entry and its
   consumption scaling. Attunement, identification and magic are native `activity.visibility` fields enforced by
@@ -184,10 +191,11 @@ used:
 
 The module keeps only the settings that still change its behaviour:
 
-| Setting                        | Scope  | Purpose                                          |
-| ------------------------------ | ------ | ------------------------------------------------ |
-| Hide Settings Tab From Players | World  | Hide the Magic Item tab from players.            |
-| Debug                          | Client | Write module diagnostics to the browser console. |
+| Setting                           | Scope  | Purpose                                                               |
+| --------------------------------- | ------ | --------------------------------------------------------------------- |
+| Keep a copy of deleted references | World  | Embed a copy of a spell or table deleted while an item still uses it. |
+| Hide Settings Tab From Players    | World  | Hide the Magic Item tab from players.                                 |
+| Debug                             | Client | Write module diagnostics to the browser console.                      |
 
 Charges, recovery, destruction and the entry list are configured per item in the Magic Item tab.
 

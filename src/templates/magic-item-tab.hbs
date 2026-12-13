@@ -65,7 +65,19 @@
     </fieldset>
 
     <fieldset class="magicitems-entries">
-      <legend>{{localize "magicitems.SheetEntries"}}</legend>
+      <legend>
+        {{localize "magicitems.SheetEntries"}}
+        <span class="magicitems-entry-tools">
+          <button type="button" class="unbutton" data-action="magicitems-detach-all"
+                  data-tooltip="{{localize 'magicitems.SheetDetachAll'}}">
+            <i class="fa-solid fa-box-archive"></i>
+          </button>
+          <button type="button" class="unbutton" data-action="magicitems-remove-all"
+                  data-tooltip="{{localize 'magicitems.SheetRemoveAll'}}">
+            <i class="fa-solid fa-trash"></i>
+          </button>
+        </span>
+      </legend>
 
       <ol class="magicitems-entry-list plain">
         {{#each entries}}

@@ -719,3 +719,169 @@ test("materializeEmbedded leaves the references that still resolve untouched", a
   assert.deepEqual(item.activityUpdates, []);
   assert.deepEqual(item.updates, []);
 });
+
+test("relinkEntry points a cast activity at another spell and clears the snapshot", async (t) => {
+  installFoundry(t);
+  const item = createItem({
+    activities: [
+      createActivity({
+        id: "cast",
+        uuid: "Item.gone",
+        extraFlags: { embedded: { type: "spell", uuid: "Item.gone", source: { name: "Gone" } } },
+      }),
+    ],
+  });
+
+  const relinked = await new MagicItem(item).relinkEntry(
+    { id: "cast", kind: "activity", isSpell: true },
+    { type: "spell", name: "Fireball", img: "icons/fire.webp", uuid: "Item.fire", system: { level: 3 } },
+  );
+
+  assert.equal(relinked, true);
+  assert.deepEqual(item.activityUpdates, [
+    {
+      activityId: "cast",
+      data: {
+        name: "Fireball",
+        img: "icons/fire.webp",
+        spell: { uuid: "Item.fire", level: 3 },
+        flags: { [MODULE_ID]: { embedded: false } },
+      },
+    },
+  ]);
+});
+
+test("relinkEntry refuses a document that cannot replace the entry", async (t) => {
+  installFoundry(t);
+  const item = createItem({ activities: [createActivity({ id: "cast", uuid: "Item.gone" })] });
+  const magicItem = new MagicItem(item);
+
+  assert.equal(await magicItem.relinkEntry({ id: "cast", kind: "activity", isSpell: true }, { type: "feat" }), false);
+  assert.equal(await magicItem.relinkEntry({ id: "cast", kind: "activity", isSpell: false }, { type: "spell" }), false);
+  assert.equal(await magicItem.relinkEntry({ id: "cast", kind: "activity", isSpell: true }, null), false);
+  assert.deepEqual(item.activityUpdates, []);
+});
+
+test("detachEntries embeds every entry that still resolves", async (t) => {
+  installFoundry(t, {
+    uuidDocuments: {
+      "Compendium.dnd5e.spells.Item.web": { toObject: () => ({ name: "Web" }) },
+      "RollTable.a": { toObject: () => ({ name: "Table" }) },
+    },
+  });
+  const item = createItem({
+    activities: [
+      createActivity({ id: "cast", uuid: "Compendium.dnd5e.spells.Item.web" }),
+      createActivity({ id: "done", uuid: "Item.done", extraFlags: { embedded: { type: "spell" } } }),
+      createActivity({ id: "lost", uuid: "Item.lost" }),
+    ],
+    flags: { tables: [{ uuid: "RollTable.a", name: "Table", cost: "1" }] },
+  });
+
+  assert.equal(await new MagicItem(item).detachEntries(), 2);
+  assert.deepEqual(
+    item.activityUpdates.map((entry) => entry.activityId),
+    ["cast"],
+  );
+  assert.equal(item.updates.length, 1);
+  assert.equal(item.updates[0][`flags.${MODULE_ID}.tables`][0].embedded.type, "table");
+});
+
+test("clearEntries removes the flagged activities and the stored tables", async (t) => {
+  installFoundry(t);
+  const item = createItem({
+    activities: [
+      createActivity({ id: "cast" }),
+      createActivity({ id: "other", entry: false }),
+      createActivity({ id: "second" }),
+    ],
+    flags: { tables: [{ uuid: "RollTable.a", name: "Table", cost: "1" }] },
+  });
+
+  assert.equal(await new MagicItem(item).clearEntries(), 3);
+  assert.deepEqual(item.deletedActivities, ["cast", "second"]);
+  assert.deepEqual(item.updates, [{ [`flags.${MODULE_ID}.tables`]: [] }]);
+});
+
+test("relinkEntry rewrites the stored table row without its snapshot", async (t) => {
+  installFoundry(t);
+  const item = createItem({
+    flags: {
+      tables: [
+        {
+          uuid: "RollTable.gone",
+          name: "Old",
+          usage: "u3",
+          cost: "2",
+          embedded: { type: "table", uuid: "RollTable.gone", source: { name: "Old" } },
+        },
+      ],
+    },
+  });
+
+  const relinked = await new MagicItem(item).relinkEntry(
+    { id: "RollTable.gone", kind: "table" },
+    { documentName: "RollTable", uuid: "RollTable.new", name: "New", img: "icons/table.webp" },
+  );
+
+  assert.equal(relinked, true);
+  assert.deepEqual(item.updates, [
+    {
+      [`flags.${MODULE_ID}.tables`]: [
+        { uuid: "RollTable.new", name: "New", img: "icons/table.webp", usage: "u3", cost: "2" },
+      ],
+    },
+  ]);
+});
+
+test("snapshotReference stores a copy of a deleted document in the matching entries", async (t) => {
+  installFoundry(t);
+  const item = createItem({
+    activities: [createActivity({ id: "cast", uuid: "Item.gone" }), createActivity({ id: "other", uuid: "Item.kept" })],
+    flags: { tables: [{ uuid: "RollTable.gone", name: "Table", cost: "1" }] },
+  });
+
+  const deleted = { uuid: "Item.gone", toObject: () => ({ _id: "gone", name: "Gone" }) };
+  assert.equal(await new MagicItem(item).snapshotReference("Item.gone", deleted), true);
+  assert.deepEqual(item.activityUpdates, [
+    {
+      activityId: "cast",
+      data: {
+        flags: {
+          [MODULE_ID]: { embedded: { type: "spell", uuid: "Item.gone", source: { name: "Gone" } } },
+        },
+      },
+    },
+  ]);
+
+  const table = { uuid: "RollTable.gone", toObject: () => ({ name: "Table" }) };
+  assert.equal(await new MagicItem(item).snapshotReference("RollTable.gone", table), true);
+  assert.equal(item.updates[0][`flags.${MODULE_ID}.tables`][0].embedded.type, "table");
+  assert.equal(await new MagicItem(item).snapshotReference("Item.unknown", deleted), false);
+});
+
+test("snapshotReferences scans the world and actor items and skips the deleted document", async (t) => {
+  installFoundry(t);
+  const deleted = { uuid: "Item.gone", toObject: () => ({ name: "Gone" }) };
+  const worldItem = createItem({
+    id: "world",
+    flags: { enabled: true },
+    activities: [createActivity({ id: "cast", uuid: "Item.gone" })],
+  });
+  const actorItem = createItem({
+    id: "held",
+    flags: { enabled: true },
+    activities: [createActivity({ id: "cast", uuid: "Item.gone" })],
+  });
+  const disabled = createItem({ id: "off", activities: [createActivity({ id: "cast", uuid: "Item.gone" })] });
+  const unrelated = createItem({ id: "other", flags: { enabled: true } });
+
+  globalThis.game.items = { contents: [worldItem, disabled, unrelated] };
+  globalThis.game.actors = { contents: [{ items: { contents: [actorItem, deleted] } }] };
+
+  assert.equal(await MagicItem.snapshotReferences(deleted), 2);
+  assert.equal(worldItem.activityUpdates.length, 1);
+  assert.equal(actorItem.activityUpdates.length, 1);
+  assert.deepEqual(disabled.activityUpdates, []);
+  assert.deepEqual(unrelated.activityUpdates, []);
+});

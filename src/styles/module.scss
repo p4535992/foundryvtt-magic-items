@@ -73,6 +73,23 @@
     border-bottom: none;
 }
 
+/* Dropping a document on a row re-links that entry instead of adding a new one. */
+.magicitems-content .magicitems-entry--drop {
+    outline: 1px dashed var(--dnd5e-color-gold, #9f9275);
+    outline-offset: -1px;
+}
+
+.magicitems-content .magicitems-entry-tools {
+    float: right;
+    display: inline-flex;
+    gap: 0.25rem;
+}
+
+.magicitems-content .magicitems-entry-tools button {
+    flex: 0 0 auto;
+    line-height: 1;
+}
+
 .magicitems-content .magicitems-entry-img {
     flex: 0 0 24px;
     border: none;

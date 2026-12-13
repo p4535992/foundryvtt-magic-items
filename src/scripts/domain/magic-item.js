@@ -320,7 +320,7 @@ export class MagicItem {
       id: table.uuid,
       kind: "table",
       name: table.name ?? table.uuid,
-      img: table.img ?? "icons/svg/d20-black.svg",
+      img: table.img ?? "systems/dnd5e/icons/svg/dice/d20.svg",
       level: null,
       cost: String(table.cost ?? "1"),
       isSpell: false,
@@ -408,6 +408,93 @@ export class MagicItem {
     }
     const tables = this.tables.filter((table) => table.uuid !== entry.id);
     await this.item.update({ [`flags.${MODULE_ID}.tables`]: tables });
+  }
+
+  /**
+   * Re-link an entry to another document, replacing a broken or outdated reference.
+   *
+   * Dropping a spell or a roll table on an entry row rewires the entry instead of adding a second
+   * one, which is how a red (missing) reference is repaired without rebuilding the item.
+   * @param {object} entry The entry returned by {@link MagicItem#entries}.
+   * @param {object} document The new spell or roll table.
+   * @returns {Promise<boolean>} Whether the entry was re-linked.
+   */
+  async relinkEntry(entry, document) {
+    if (!document) return false;
+    if (entry.kind === "table") return this.#relinkTable(entry, document);
+    return this.#relinkActivity(entry, document);
+  }
+
+  /**
+   * Point a Cast activity at another spell.
+   * @param {object} entry The entry returned by {@link MagicItem#entries}.
+   * @param {object} document The new spell.
+   * @returns {Promise<boolean>}
+   */
+  async #relinkActivity(entry, document) {
+    if (entry.kind !== "activity" || !entry.isSpell || document.type !== "spell") return false;
+    const activity = this.item.system.activities.get(entry.id);
+    if (!activity) return false;
+
+    await this.item.updateActivity(entry.id, {
+      name: document.name,
+      img: document.img,
+      spell: { uuid: document.uuid, level: Number(document.system?.level ?? 0) },
+      flags: { [MODULE_ID]: { embedded: false } },
+    });
+    return true;
+  }
+
+  /**
+   * Point a stored table entry at another roll table.
+   * @param {object} entry The entry returned by {@link MagicItem#entries}.
+   * @param {object} document The new roll table.
+   * @returns {Promise<boolean>}
+   */
+  async #relinkTable(entry, document) {
+    if (entry.kind !== "table" || document.documentName !== "RollTable") return false;
+    const index = this.tables.findIndex((table) => table.uuid === entry.id);
+    if (index < 0) return false;
+
+    const tables = this.tables.map((row, position) =>
+      position === index
+        ? {
+            uuid: document.uuid,
+            name: document.name,
+            img: document.img,
+            usage: row.usage ?? "u3",
+            cost: row.cost ?? "1",
+          }
+        : row,
+    );
+    await this.item.update({ [`flags.${MODULE_ID}.tables`]: tables });
+    return true;
+  }
+
+  /**
+   * Store a copy of every resolvable entry, detaching the item from all its external documents.
+   * @returns {Promise<number>} How many entries now carry an embedded copy.
+   */
+  async detachEntries() {
+    let detached = 0;
+    for (const entry of this.entries) {
+      if (entry.embedded || entry.link === "missing") continue;
+      if (await this.embedEntry(entry)) detached += 1;
+    }
+    return detached;
+  }
+
+  /**
+   * Remove every entry from the item, both the flagged activities and the stored roll tables.
+   * @returns {Promise<number>} How many entries were removed.
+   */
+  async clearEntries() {
+    const activities = this.activities.map((activity) => activity.id);
+    for (const id of activities) await this.item.deleteActivity(id);
+
+    const tables = this.tables.length;
+    if (tables) await this.item.update({ [`flags.${MODULE_ID}.tables`]: [] });
+    return activities.length + tables;
   }
 
   /**
@@ -610,6 +697,63 @@ export class MagicItem {
     );
     await this.item.update({ [`flags.${MODULE_ID}.tables`]: tables });
     return true;
+  }
+
+  /**
+   * Replace an external reference to a document that is being deleted with an embedded copy.
+   *
+   * Deleting a spell or a roll table from the world (or from a compendium) would otherwise leave
+   * every magic item that uses it with a broken reference; the snapshot keeps those items working.
+   * @param {string} uuid The UUID of the deleted document.
+   * @param {object} document The deleted document, still readable in memory.
+   * @returns {Promise<boolean>} Whether a reference was snapshotted.
+   */
+  async snapshotReference(uuid, document) {
+    if (!uuid || !document) return false;
+    let changed = false;
+
+    for (const activity of this.activities) {
+      if (activity.type !== "cast" || activity.spell?.uuid !== uuid) continue;
+      if (activity.flags?.[MODULE_ID]?.embedded) continue;
+      await this.item.updateActivity(activity.id, {
+        flags: { [MODULE_ID]: { embedded: { type: "spell", uuid, source: embeddableSource(document) } } },
+      });
+      changed = true;
+    }
+
+    const index = this.tables.findIndex((row) => row.uuid === uuid && !row.embedded);
+    if (index >= 0) {
+      const tables = this.tables.map((row, position) =>
+        position === index ? { ...row, embedded: { type: "table", uuid, source: embeddableSource(document) } } : row,
+      );
+      await this.item.update({ [`flags.${MODULE_ID}.tables`]: tables });
+      changed = true;
+    }
+
+    return changed;
+  }
+
+  /**
+   * Snapshot a deleted document into every world and actor item that references it.
+   * @param {object} document The deleted item or roll table.
+   * @returns {Promise<number>} How many items received a snapshot.
+   */
+  static async snapshotReferences(document) {
+    const uuid = document?.uuid;
+    if (!uuid) return 0;
+
+    const items = [
+      ...(globalThis.game?.items?.contents ?? []),
+      ...(globalThis.game?.actors?.contents ?? []).flatMap((actor) => actor.items?.contents ?? []),
+    ];
+
+    let count = 0;
+    for (const item of items) {
+      if (item === document || item.uuid === uuid) continue;
+      if (!item.flags?.[MODULE_ID]?.enabled) continue;
+      if (await new MagicItem(item).snapshotReference(uuid, document)) count += 1;
+    }
+    return count;
   }
 
   /**

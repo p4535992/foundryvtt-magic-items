@@ -9,6 +9,7 @@ import { configureLogging } from "./logger.js";
 
 /** Module-scoped settings keys for diagnostics and world configuration. */
 export const SETTING_KEYS = Object.freeze({
+  autoEmbed: "autoEmbed",
   debug: "debug",
   hideFromPlayers: "hideFromPlayers",
 });
@@ -55,6 +56,15 @@ function addIssueTrackerLink(_app, element) {
  * @returns {void}
  */
 export function registerSettings() {
+  game.settings.register(MODULE_ID, SETTING_KEYS.autoEmbed, {
+    name: translationKey("SettingAutoEmbed"),
+    hint: translationKey("SettingAutoEmbedHint"),
+    scope: "world",
+    type: Boolean,
+    default: true,
+    config: true,
+  });
+
   game.settings.register(MODULE_ID, SETTING_KEYS.hideFromPlayers, {
     name: translationKey("SettingHideFromPlayers"),
     hint: translationKey("SettingHideFromPlayersHint"),

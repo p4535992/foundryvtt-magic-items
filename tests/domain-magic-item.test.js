@@ -23,15 +23,28 @@ function createActivity({
   spellbook = false,
   entry = true,
   sourceUuid = null,
+  uuid = null,
+  uses = null,
+  visibility = null,
+  challenge = null,
+  scaling = null,
+  extraFlags = {},
 } = {}) {
   return {
     id,
     name,
     img,
     type,
-    flags: { [MODULE_ID]: { entry, sourceUuid } },
-    spell: type === "cast" ? { level, spellbook } : undefined,
-    consumption: { targets: [{ type: "itemUses", target: "", value: cost }] },
+    flags: { [MODULE_ID]: { entry, sourceUuid, ...extraFlags } },
+    spell:
+      type === "cast"
+        ? { level, spellbook, uuid, ability: "", challenge: challenge ?? { attack: "", save: "", override: false } }
+        : undefined,
+    uses: uses ?? { max: "", value: 0, spent: 0, recovery: [{ period: "lr", type: "recoverAll", formula: "" }] },
+    visibility: visibility ?? { requireAttunement: false, requireIdentification: false, requireMagic: false },
+    consumption: {
+      targets: [{ type: "itemUses", target: "", value: cost, ...(scaling ? { scaling } : {}) }],
+    },
     toObject() {
       return { consumption: structuredClone(this.consumption) };
     },
@@ -115,12 +128,17 @@ function installFoundry(t, { uuidDocuments = {}, dialog = null } = {}) {
     game: globalThis.game,
     foundry: globalThis.foundry,
     fromUuid: globalThis.fromUuid,
+    fromUuidSync: globalThis.fromUuidSync,
     ChatMessage: globalThis.ChatMessage,
     Roll: globalThis.Roll,
+    Folder: globalThis.Folder,
+    Item: globalThis.Item,
+    RollTable: globalThis.RollTable,
     clamp: Math.clamp,
   };
   const messages = [];
-  globalThis.game = { i18n: { lang: "en", localize: (key) => key } };
+  const created = [];
+  globalThis.game = { i18n: { lang: "en", localize: (key) => key }, folders: [] };
   globalThis.foundry = {
     utils: {
       mergeObject: (target, source, { inplace = true } = {}) => {
@@ -148,6 +166,20 @@ function installFoundry(t, { uuidDocuments = {}, dialog = null } = {}) {
     applications: { api: { DialogV2: { confirm: dialog ?? (async () => true) } } },
   };
   globalThis.fromUuid = async (uuid) => uuidDocuments[uuid] ?? null;
+  globalThis.fromUuidSync = (uuid) => uuidDocuments[uuid] ?? null;
+  globalThis.Folder = { create: async (data) => ({ id: `folder-${data.type}`, ...data }) };
+  globalThis.Item = {
+    async create(data) {
+      created.push({ type: "Item", data });
+      return { uuid: `Item.embedded-${created.length}` };
+    },
+  };
+  globalThis.RollTable = {
+    async create(data) {
+      created.push({ type: "RollTable", data });
+      return { uuid: `RollTable.embedded-${created.length}` };
+    },
+  };
   globalThis.ChatMessage = {
     getSpeaker: () => ({ alias: "Wand" }),
     async create(data) {
@@ -183,7 +215,7 @@ function installFoundry(t, { uuidDocuments = {}, dialog = null } = {}) {
       else globalThis[key] = value;
     }
   });
-  return { messages };
+  return { messages, created };
 }
 
 test("the stored configuration is merged over the flag defaults", (t) => {
@@ -414,6 +446,147 @@ test("setRecovery keeps the stored profile and defaults the recharge formula", a
     { "system.uses.recovery": [{ period: "dawn", type: "loseAll", formula: "" }] },
   ]);
 });
+test("entries report where the referenced document lives", (t) => {
+  installFoundry(t, {
+    uuidDocuments: {
+      "Compendium.dnd5e.spells.Item.fire": { pack: "dnd5e.spells" },
+      "Item.world": { pack: null },
+    },
+  });
+  const item = createItem({
+    activities: [
+      createActivity({ id: "compendium", name: "A", uuid: "Compendium.dnd5e.spells.Item.fire" }),
+      createActivity({ id: "world", name: "B", uuid: "Item.world" }),
+      createActivity({ id: "missing", name: "C", uuid: "Item.gone" }),
+      createActivity({ id: "feat", name: "D", type: "utility", sourceUuid: "Item.feat" }),
+      createActivity({
+        id: "embedded",
+        name: "E",
+        uuid: "Item.gone",
+        extraFlags: { embedded: { type: "spell", source: {} } },
+      }),
+    ],
+    flags: { tables: [{ uuid: "RollTable.a", name: "Table" }] },
+  });
+
+  const entries = new Map(new MagicItem(item).entries.map((entry) => [entry.id, entry]));
+
+  assert.deepEqual(
+    Array.from(entries, ([id, entry]) => [id, entry.link]),
+    [
+      ["feat", "embedded"],
+      ["compendium", "compendium"],
+      ["world", "world"],
+      ["missing", "missing"],
+      ["embedded", "embedded"],
+      ["RollTable.a", "missing"],
+    ],
+  );
+  assert.equal(entries.get("compendium").canEmbed, true);
+  assert.equal(entries.get("missing").canEmbed, false);
+  assert.equal(entries.get("embedded").canEmbed, false);
+});
+
+test("the sorting flag switches between level and alphabetical order", (t) => {
+  installFoundry(t);
+  const activities = [
+    createActivity({ id: "zap", name: "Zap", level: 1 }),
+    createActivity({ id: "blast", name: "Blast", level: 3 }),
+  ];
+
+  assert.deepEqual(
+    new MagicItem(createItem({ activities })).entries.map((entry) => entry.id),
+    ["zap", "blast"],
+  );
+  assert.deepEqual(
+    new MagicItem(createItem({ activities, flags: { sorting: "a" } })).entries.map((entry) => entry.id),
+    ["blast", "zap"],
+  );
+});
+
+test("setEntryUses writes the activity uses and resets the spent value when the maximum shrinks", async (t) => {
+  installFoundry(t);
+  const activity = createActivity({
+    id: "cast",
+    uses: { max: "3", spent: 2, value: 1, recovery: [{ period: "dawn", type: "recoverAll", formula: "" }] },
+  });
+  const item = createItem({ activities: [activity] });
+  const magicItem = new MagicItem(item);
+  const entry = { id: "cast", kind: "activity" };
+
+  await magicItem.setEntryUses(entry, { max: "1" });
+  await magicItem.setEntryUses(entry, { max: "5", period: "recharge" });
+
+  assert.deepEqual(item.activityUpdates, [
+    {
+      activityId: "cast",
+      data: { uses: { max: "1", recovery: [{ period: "dawn", type: "recoverAll", formula: "" }], spent: 0 } },
+    },
+    {
+      activityId: "cast",
+      data: { uses: { max: "5", recovery: [{ period: "recharge", type: "recoverAll", formula: "6" }] } },
+    },
+  ]);
+});
+
+test("setEntryVisibility writes the native requirements and the equipped flag", async (t) => {
+  installFoundry(t);
+  const activity = createActivity({
+    id: "cast",
+    visibility: { requireAttunement: true, requireIdentification: false, requireMagic: false },
+  });
+  const item = createItem({ activities: [activity] });
+
+  await new MagicItem(item).setEntryVisibility(
+    { id: "cast", kind: "activity" },
+    { identification: true, equipped: true },
+  );
+
+  assert.deepEqual(item.activityUpdates, [
+    {
+      activityId: "cast",
+      data: {
+        visibility: { requireAttunement: true, requireIdentification: true, requireMagic: false },
+        flags: { [MODULE_ID]: { requireEquipped: true } },
+      },
+    },
+  ]);
+});
+
+test("setEntryChallenge stores the flat save override of a cast entry", async (t) => {
+  installFoundry(t);
+  const item = createItem({ activities: [createActivity({ id: "cast" })] });
+
+  await new MagicItem(item).setEntryChallenge(
+    { id: "cast", kind: "activity", isSpell: true },
+    { save: "15", override: true },
+  );
+
+  assert.deepEqual(item.activityUpdates, [
+    {
+      activityId: "cast",
+      data: { spell: { ability: "", challenge: { attack: "", save: "15", override: true } } },
+    },
+  ]);
+});
+
+test("setEntryScaling marks the consumption as scaling with the cast level", async (t) => {
+  installFoundry(t);
+  const item = createItem({ activities: [createActivity({ id: "cast", cost: "1" })] });
+
+  await new MagicItem(item).setEntryScaling({ id: "cast", kind: "activity", cost: "1" }, { mode: "level" });
+
+  assert.deepEqual(item.activityUpdates, [
+    {
+      activityId: "cast",
+      data: {
+        consumption: {
+          targets: [{ type: "itemUses", target: "", value: "1", scaling: { mode: "level", formula: "" } }],
+        },
+      },
+    },
+  ]);
+});
 
 test("ensureMagical adds the mgc property when the item is created or updated", (t) => {
   installFoundry(t);
@@ -429,4 +602,120 @@ test("ensureMagical adds the mgc property when the item is created or updated", 
   const disabled = createItem({ flags: { enabled: false }, properties: new Set() });
   MagicItem.ensureMagical(disabled);
   assert.deepEqual(disabled.sourceUpdates, []);
+});
+
+test("embedEntry stores the spell source without its document identity", async (t) => {
+  installFoundry(t, {
+    uuidDocuments: {
+      "Compendium.dnd5e.spells.Item.web": {
+        toObject: () => ({
+          _id: "abc",
+          _key: "!items!abc",
+          _stats: {},
+          folder: "folder",
+          ownership: {},
+          sort: 1,
+          name: "Web",
+          system: { level: 2 },
+        }),
+      },
+    },
+  });
+  const item = createItem({
+    activities: [createActivity({ id: "cast", uuid: "Compendium.dnd5e.spells.Item.web" })],
+  });
+
+  assert.equal(await new MagicItem(item).embedEntry({ id: "cast", kind: "activity", isSpell: true }), true);
+  assert.deepEqual(item.activityUpdates, [
+    {
+      activityId: "cast",
+      data: {
+        flags: {
+          [MODULE_ID]: {
+            embedded: {
+              type: "spell",
+              uuid: "Compendium.dnd5e.spells.Item.web",
+              source: { name: "Web", system: { level: 2 } },
+            },
+          },
+        },
+      },
+    },
+  ]);
+});
+
+test("embedEntry stores the roll table source in the flag row", async (t) => {
+  installFoundry(t, {
+    uuidDocuments: { "RollTable.a": { toObject: () => ({ _id: "a", name: "Table", results: [] }) } },
+  });
+  const item = createItem({ flags: { tables: [{ uuid: "RollTable.a", name: "Table", cost: "1" }] } });
+
+  assert.equal(await new MagicItem(item).embedEntry({ id: "RollTable.a", kind: "table" }), true);
+  assert.deepEqual(item.updates, [
+    {
+      [`flags.${MODULE_ID}.tables`]: [
+        {
+          uuid: "RollTable.a",
+          name: "Table",
+          cost: "1",
+          embedded: { type: "table", uuid: "RollTable.a", source: { name: "Table", results: [] } },
+        },
+      ],
+    },
+  ]);
+});
+
+test("materializeEmbedded recreates the missing documents and repoints the references", async (t) => {
+  const { created } = installFoundry(t);
+  const item = createItem({
+    activities: [
+      createActivity({
+        id: "cast",
+        uuid: "Compendium.gone.Item.web",
+        extraFlags: { embedded: { type: "spell", source: { name: "Web" } } },
+      }),
+    ],
+    flags: {
+      enabled: true,
+      tables: [{ uuid: "RollTable.gone", name: "Table", embedded: { type: "table", source: { name: "Table" } } }],
+    },
+  });
+
+  assert.equal(await new MagicItem(item).materializeEmbedded(), 2);
+  assert.deepEqual(
+    created.map((entry) => [entry.type, entry.data.folder]),
+    [
+      ["Item", "folder-Item"],
+      ["RollTable", "folder-RollTable"],
+    ],
+  );
+  assert.deepEqual(item.activityUpdates, [{ activityId: "cast", data: { spell: { uuid: "Item.embedded-1" } } }]);
+  assert.deepEqual(item.updates, [
+    {
+      [`flags.${MODULE_ID}.tables`]: [
+        { uuid: "RollTable.embedded-2", name: "Table", embedded: { type: "table", source: { name: "Table" } } },
+      ],
+    },
+  ]);
+});
+
+test("materializeEmbedded leaves the references that still resolve untouched", async (t) => {
+  const { created } = installFoundry(t, {
+    uuidDocuments: { "Compendium.dnd5e.spells.Item.web": { pack: "dnd5e.spells" } },
+  });
+  const item = createItem({
+    activities: [
+      createActivity({
+        id: "cast",
+        uuid: "Compendium.dnd5e.spells.Item.web",
+        extraFlags: { embedded: { type: "spell", source: { name: "Web" } } },
+      }),
+    ],
+    flags: { enabled: true },
+  });
+
+  assert.equal(await new MagicItem(item).materializeEmbedded(), 0);
+  assert.deepEqual(created, []);
+  assert.deepEqual(item.activityUpdates, []);
+  assert.deepEqual(item.updates, []);
 });

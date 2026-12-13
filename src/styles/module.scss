@@ -99,6 +99,72 @@
     color: var(--dnd5e-color-gold, #9f9275);
 }
 
+/* Link state of an entry: the icon shape carries the meaning, the colour reinforces it. */
+.magicitems-content .magicitems-entry-link {
+    flex: 0 0 1rem;
+    text-align: center;
+    font-size: 0.75rem;
+}
+
+.magicitems-content .magicitems-entry-link--compendium {
+    color: #2e7d32;
+}
+
+.magicitems-content .magicitems-entry-link--world {
+    color: #e67e22;
+}
+
+.magicitems-content .magicitems-entry-link--embedded {
+    color: #c62828;
+}
+
+.magicitems-content .magicitems-entry-link--missing {
+    color: #7a7a7a;
+}
+
+.magicitems-content .magicitems-entry-uses {
+    flex: 0 0 2.5rem;
+    text-align: center;
+    font-size: 0.75rem;
+    opacity: 0.8;
+}
+
+/* Entry options dialog. */
+.magicitems-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+
+.magicitems-options > .hint {
+    grid-column: 1 / -1;
+    margin: 0 0 0.25rem;
+}
+
+.magicitems-options > fieldset {
+    margin: 0;
+    min-width: 0;
+}
+
+.magicitems-options > fieldset:first-of-type .form-fields {
+    flex-wrap: wrap;
+}
+
+.magicitems-options > fieldset:first-of-type .form-fields > input {
+    flex: 0 0 3.5rem;
+}
+
+.magicitems-options > fieldset:first-of-type .form-fields > select {
+    flex: 1 1 8rem;
+    min-width: 8rem;
+}
+
+.magicitems-options .form-group.stacked label.checkbox {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
 .magicitems-content .magicitems-uses {
     flex: 0 0 2.5rem;
     text-align: center;

@@ -17,8 +17,6 @@ export const ACCEPTED_ITEM_TYPES = Object.freeze(["weapon", "equipment", "consum
 /** Defaults of the module flag, merged over the stored value. */
 const DEFAULT_FLAGS = Object.freeze({
   enabled: false,
-  equipped: false,
-  attuned: false,
   sorting: "l",
   destroy: false,
   destroyCheck: "d1",
@@ -26,6 +24,60 @@ const DEFAULT_FLAGS = Object.freeze({
   destroyFlavorText: "",
   tables: [],
 });
+
+/** Folder that receives the documents materialized from embedded references. */
+const EMBEDDED_FOLDER = "Magic Items: Embedded";
+
+/**
+ * Resolve a document reference without a database lookup.
+ * @param {string} [uuid] The document UUID.
+ * @returns {object|null} The resolved document, or `null`.
+ */
+function resolveSync(uuid) {
+  if (!uuid || typeof globalThis.fromUuidSync !== "function") return null;
+  try {
+    return globalThis.fromUuidSync(uuid, { strict: false }) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Describe where the document referenced by an entry lives.
+ * @param {string} [uuid] The document UUID.
+ * @param {boolean} [embedded] Whether the entry carries its own copy of the document.
+ * @returns {"embedded"|"compendium"|"world"|"missing"} The link state shown by the entry LED.
+ */
+function linkState(uuid, embedded = false) {
+  if (embedded) return "embedded";
+  const document = resolveSync(uuid);
+  if (!document) return "missing";
+  return document.pack ? "compendium" : "world";
+}
+
+/**
+ * Strip the fields that must not travel with an embedded document copy.
+ * @param {object} document The source document.
+ * @returns {object} The copy stored in the item.
+ */
+function embeddableSource(document) {
+  const source = document.toObject();
+  for (const key of ["_id", "_key", "_stats", "folder", "ownership", "sort"]) delete source[key];
+  return source;
+}
+
+/**
+ * Find or create the world folder used by materialized documents.
+ * @param {"Item"|"RollTable"} type The folder document type.
+ * @returns {Promise<string|null>} The folder id, or `null` when it cannot be created.
+ */
+async function embeddedFolder(type) {
+  const folders = game.folders ?? [];
+  const existing = folders.find?.((folder) => folder.type === type && folder.name === EMBEDDED_FOLDER);
+  if (existing) return existing.id;
+  const created = await globalThis.Folder?.create?.({ name: EMBEDDED_FOLDER, type, color: "#8900bf" });
+  return created?.id ?? null;
+}
 
 /** Localization keys of the available entry sortings. */
 const SORTING_KEYS = Object.freeze({
@@ -194,20 +246,77 @@ export class MagicItem {
    * @returns {object[]}
    */
   get entries() {
-    const activities = this.activities
-      .map((activity) => ({
-        id: activity.id,
-        kind: "activity",
-        name: activity.name,
-        img: activity.img,
-        level: activity.type === "cast" ? Number(activity.spell?.level ?? 0) : null,
-        cost: String(activity.consumption?.targets?.[0]?.value ?? "1"),
-        isSpell: activity.type === "cast",
-        spellbook: Boolean(activity.spell?.spellbook),
-      }))
-      .sort((a, b) => (a.level ?? 0) - (b.level ?? 0) || a.name.localeCompare(b.name, game.i18n.lang));
+    const activities = this.activities.map((activity) => this.#activityEntry(activity));
+    const collator = new Intl.Collator(game.i18n.lang);
+    activities.sort((a, b) =>
+      this.flags.sorting === "a"
+        ? collator.compare(a.name, b.name)
+        : (a.level ?? 0) - (b.level ?? 0) || collator.compare(a.name, b.name),
+    );
 
-    const tables = this.tables.map((table) => ({
+    return [...activities, ...this.tables.map((table) => this.#tableEntry(table))];
+  }
+
+  /**
+   * Build the tab entry of a flagged activity.
+   * @param {object} activity The activity document.
+   * @returns {object}
+   */
+  #activityEntry(activity) {
+    const flags = activity.flags?.[MODULE_ID] ?? {};
+    const isSpell = activity.type === "cast";
+    const link = isSpell ? linkState(activity.spell?.uuid, Boolean(flags.embedded)) : "embedded";
+    const target = activity.consumption?.targets?.[0] ?? {};
+
+    return {
+      id: activity.id,
+      kind: "activity",
+      name: activity.name,
+      img: activity.img,
+      level: isSpell ? Number(activity.spell?.level ?? 0) : null,
+      cost: String(target.value ?? "1"),
+      isSpell,
+      spellbook: Boolean(activity.spell?.spellbook),
+      usage: undefined,
+      link,
+      canEmbed: isSpell && link !== "embedded" && link !== "missing",
+      embedded: Boolean(flags.embedded),
+      uses: {
+        max: String(activity.uses?.max ?? ""),
+        value: Number(activity.uses?.value ?? 0),
+        period: activity.uses?.recovery?.[0]?.period ?? "lr",
+        type: activity.uses?.recovery?.[0]?.type ?? "recoverAll",
+      },
+      visibility: {
+        attunement: Boolean(activity.visibility?.requireAttunement),
+        identification: Boolean(activity.visibility?.requireIdentification),
+        magic: Boolean(activity.visibility?.requireMagic),
+        equipped: Boolean(flags.requireEquipped),
+      },
+      challenge: isSpell
+        ? {
+            ability: activity.spell?.ability ?? "",
+            attack: activity.spell?.challenge?.attack ?? "",
+            save: activity.spell?.challenge?.save ?? "",
+            override: Boolean(activity.spell?.challenge?.override),
+          }
+        : null,
+      scaling: {
+        mode: target.scaling?.mode ?? "",
+        formula: target.scaling?.formula ?? "",
+      },
+    };
+  }
+
+  /**
+   * Build the tab entry of a stored roll table.
+   * @param {object} table The stored table row.
+   * @returns {object}
+   */
+  #tableEntry(table) {
+    const link = linkState(table.uuid, Boolean(table.embedded));
+
+    return {
       id: table.uuid,
       kind: "table",
       name: table.name ?? table.uuid,
@@ -217,9 +326,14 @@ export class MagicItem {
       isSpell: false,
       spellbook: false,
       usage: table.usage ?? "u3",
-    }));
-
-    return [...activities, ...tables];
+      link,
+      canEmbed: link !== "embedded" && link !== "missing",
+      embedded: Boolean(table.embedded),
+      uses: null,
+      visibility: null,
+      challenge: null,
+      scaling: null,
+    };
   }
 
   /**
@@ -349,6 +463,156 @@ export class MagicItem {
   }
 
   /**
+   * Store the per-entry limited uses of an activity.
+   *
+   * dnd5e keeps a `uses` block on every activity, independent from the item charges, so a single
+   * entry can be limited (e.g. `1` per `Day`) without touching the shared item uses.
+   * @param {object} entry The entry returned by {@link MagicItem#entries}.
+   * @param {{max?: string, period?: string, type?: string, formula?: string}} [uses] The new profile.
+   * @returns {Promise<void>}
+   */
+  async setEntryUses(entry, { max = "", period, type, formula } = {}) {
+    if (entry.kind !== "activity") return;
+    const activity = this.item.system.activities.get(entry.id);
+    if (!activity) return;
+
+    const current = activity.uses?.recovery?.[0] ?? { period: "lr", type: "recoverAll", formula: "" };
+    const recovery = {
+      period: period ?? current.period,
+      type: type ?? current.type,
+      formula: formula ?? current.formula ?? "",
+    };
+    if (recovery.period === "recharge" && !recovery.formula) recovery.formula = "6";
+
+    const uses = { max: String(max ?? ""), recovery: [recovery] };
+    if (Number(max) < Number(activity.uses?.spent ?? 0)) uses.spent = 0;
+    await this.item.updateActivity(entry.id, { uses });
+  }
+
+  /**
+   * Store the visibility requirements of an activity entry.
+   *
+   * Attunement, identification and magic are native `activity.visibility` fields enforced by
+   * dnd5e; the equipped requirement has no native equivalent and is stored in the module flag.
+   * @param {object} entry The entry returned by {@link MagicItem#entries}.
+   * @param {{attunement?: boolean, identification?: boolean, magic?: boolean, equipped?: boolean}} [patch]
+   * @returns {Promise<void>}
+   */
+  async setEntryVisibility(entry, patch = {}) {
+    if (entry.kind !== "activity") return;
+    const activity = this.item.system.activities.get(entry.id);
+    if (!activity) return;
+
+    const current = activity.visibility ?? {};
+    const visibility = {
+      requireAttunement: Boolean(patch.attunement ?? current.requireAttunement),
+      requireIdentification: Boolean(patch.identification ?? current.requireIdentification),
+      requireMagic: Boolean(patch.magic ?? current.requireMagic),
+    };
+    const requireEquipped = Boolean(patch.equipped ?? activity.flags?.[MODULE_ID]?.requireEquipped);
+
+    await this.item.updateActivity(entry.id, { visibility, flags: { [MODULE_ID]: { requireEquipped } } });
+  }
+
+  /**
+   * Store the attack and saving throw override of a Cast activity.
+   * @param {object} entry The entry returned by {@link MagicItem#entries}.
+   * @param {{ability?: string, attack?: string, save?: string, override?: boolean}} [patch]
+   * @returns {Promise<void>}
+   */
+  async setEntryChallenge(entry, patch = {}) {
+    if (entry.kind !== "activity" || !entry.isSpell) return;
+    const activity = this.item.system.activities.get(entry.id);
+    if (!activity?.spell) return;
+
+    const current = activity.spell.challenge ?? {};
+    const challenge = {
+      attack: patch.attack ?? current.attack ?? "",
+      save: patch.save ?? current.save ?? "",
+      override: Boolean(patch.override ?? current.override),
+    };
+    await this.item.updateActivity(entry.id, {
+      spell: { ability: patch.ability ?? activity.spell.ability ?? "", challenge },
+    });
+  }
+
+  /**
+   * Store the consumption scaling of an activity entry.
+   * @param {object} entry The entry returned by {@link MagicItem#entries}.
+   * @param {{mode?: string, formula?: string}} [scaling] `level` scales the cost with the cast level.
+   * @returns {Promise<void>}
+   */
+  async setEntryScaling(entry, { mode = "", formula = "" } = {}) {
+    if (entry.kind !== "activity") return;
+    const activity = this.item.system.activities.get(entry.id);
+    if (!activity) return;
+
+    const consumption = foundry.utils.deepClone(activity.toObject().consumption ?? { targets: [] });
+    consumption.targets ??= [];
+    if (!consumption.targets.length) {
+      consumption.targets.push({
+        type: "itemUses",
+        target: "",
+        value: entry.cost ?? "1",
+        scaling: { mode: "", formula: "" },
+      });
+    }
+    consumption.targets[0].scaling = { mode, formula };
+    await this.item.updateActivity(entry.id, { consumption });
+  }
+
+  /**
+   * Store a copy of the referenced document inside the item, so the entry keeps working without
+   * the compendium or world document it was created from.
+   * @param {object} entry The entry returned by {@link MagicItem#entries}.
+   * @returns {Promise<boolean>} Whether the entry now carries an embedded copy.
+   */
+  async embedEntry(entry) {
+    if (entry.kind === "table") return this.#embedTable(entry);
+    return this.#embedActivity(entry);
+  }
+
+  /**
+   * Embed the spell referenced by a Cast activity.
+   * @param {object} entry The entry returned by {@link MagicItem#entries}.
+   * @returns {Promise<boolean>}
+   */
+  async #embedActivity(entry) {
+    if (entry.kind !== "activity" || !entry.isSpell || entry.embedded) return false;
+    const activity = this.item.system.activities.get(entry.id);
+    const uuid = activity?.spell?.uuid;
+    if (!uuid) return false;
+
+    const spell = await fromUuid(uuid);
+    if (!spell) return false;
+    await this.item.updateActivity(entry.id, {
+      flags: { [MODULE_ID]: { embedded: { type: "spell", uuid, source: embeddableSource(spell) } } },
+    });
+    return true;
+  }
+
+  /**
+   * Embed the roll table referenced by a stored table entry.
+   * @param {object} entry The entry returned by {@link MagicItem#entries}.
+   * @returns {Promise<boolean>}
+   */
+  async #embedTable(entry) {
+    if (entry.kind !== "table") return false;
+    const index = this.tables.findIndex((table) => table.uuid === entry.id);
+    if (index < 0 || this.tables[index].embedded) return false;
+
+    const table = await fromUuid(entry.id);
+    if (!table) return false;
+    const tables = this.tables.map((row, position) =>
+      position === index
+        ? { ...row, embedded: { type: "table", uuid: row.uuid, source: embeddableSource(table) } }
+        : row,
+    );
+    await this.item.update({ [`flags.${MODULE_ID}.tables`]: tables });
+    return true;
+  }
+
+  /**
    * Use an entry: run its activity or draw from its roll table.
    * @param {object} entry The entry returned by {@link MagicItem#entries}.
    * @returns {Promise<void>}
@@ -359,6 +623,57 @@ export class MagicItem {
       return;
     }
     await this.item.system.activities.get(entry.id)?.use();
+  }
+
+  /**
+   * Recreate the documents of the embedded references that no longer resolve.
+   *
+   * Runs when an item is imported into a world without the compendium it was built from: the
+   * embedded copies are written to the world folder and the entry references are repointed.
+   * @returns {Promise<number>} How many documents were materialized.
+   */
+  async materializeEmbedded() {
+    let created = 0;
+
+    for (const activity of this.activities) {
+      const embedded = activity.flags?.[MODULE_ID]?.embedded;
+      if (embedded?.type !== "spell" || resolveSync(activity.spell?.uuid)) continue;
+      const item = await this.#createEmbedded("Item", embedded.source);
+      if (!item) continue;
+      await this.item.updateActivity(activity.id, { spell: { uuid: item.uuid } });
+      created += 1;
+    }
+
+    const tables = [];
+    let changed = false;
+    for (const row of this.tables) {
+      if (row.embedded?.type !== "table" || resolveSync(row.uuid)) {
+        tables.push(row);
+        continue;
+      }
+      const table = await this.#createEmbedded("RollTable", row.embedded.source);
+      tables.push(table ? { ...row, uuid: table.uuid } : row);
+      if (table) {
+        changed = true;
+        created += 1;
+      }
+    }
+    if (changed) await this.item.update({ [`flags.${MODULE_ID}.tables`]: tables });
+
+    return created;
+  }
+
+  /**
+   * Create a world document from an embedded source.
+   * @param {"Item"|"RollTable"} type The document type.
+   * @param {object} source The embedded source.
+   * @returns {Promise<object|null>} The created document, or `null`.
+   */
+  async #createEmbedded(type, source) {
+    const document = globalThis[type];
+    if (!source || typeof document?.create !== "function") return null;
+    const folder = await embeddedFolder(type);
+    return document.create({ ...foundry.utils.deepClone(source), folder }, { renderSheet: false });
   }
 
   /**

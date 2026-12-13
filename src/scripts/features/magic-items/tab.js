@@ -12,6 +12,37 @@ const PART_ID = MODULE_ID;
 /** Template rendered by the sheet part. */
 const TEMPLATE = `${MODULE_PATH}/templates/magic-item-tab.hbs`;
 
+/** Template of the per-entry options dialog. */
+const OPTIONS_TEMPLATE = `${MODULE_PATH}/templates/magic-item-options.hbs`;
+
+/** Icon and label of every entry link state. */
+const LINK_STATES = Object.freeze({
+  compendium: { icon: "fa-book", label: "EntryLinkCompendium" },
+  world: { icon: "fa-globe", label: "EntryLinkWorld" },
+  embedded: { icon: "fa-box-archive", label: "EntryLinkEmbedded" },
+  missing: { icon: "fa-link-slash", label: "EntryLinkMissing" },
+});
+
+/**
+ * Build the context shared by the tab and the entry options dialog.
+ * @param {object} entry The entry returned by {@link MagicItem#entries}.
+ * @returns {object}
+ */
+function entryOptionsContext(entry) {
+  return {
+    entry,
+    recoveryPeriods: CONFIG.DND5E.limitedUsePeriods.recoveryOptions,
+    abilities: [
+      { value: "", label: game.i18n.localize(translationKey("EntryOptionsFlat")) },
+      ...Object.entries(CONFIG.DND5E.abilities).map(([value, { label }]) => ({ value, label })),
+    ],
+    scalingModes: [
+      { value: "", label: game.i18n.localize("DND5E.CONSUMPTION.Scaling.None") },
+      { value: "level", label: game.i18n.localize("DND5E.CONSUMPTION.Scaling.SlotLevel") },
+    ],
+  };
+}
+
 /**
  * Register and manage the Magic Item tab of the dnd5e item sheets.
  */
@@ -70,7 +101,15 @@ export class MagicItemTab {
       magicItem: {
         config: magicItem.flags,
         destroyChecks: magicItem.destroyChecks,
-        entries: magicItem.entries,
+        entries: magicItem.entries.map((entry) => {
+          const link = LINK_STATES[entry.link] ?? LINK_STATES.missing;
+          return {
+            ...entry,
+            linkIcon: link.icon,
+            linkLabel: game.i18n.localize(translationKey(link.label)),
+            linkClass: `magicitems-entry-link--${entry.link}`,
+          };
+        }),
         recoveryPeriods: CONFIG.DND5E.limitedUsePeriods.recoveryOptions,
         recoveryTypes: [
           { value: "recoverAll", label: game.i18n.localize("DND5E.USES.Recovery.Type.RecoverAll") },
@@ -148,6 +187,8 @@ export class MagicItemTab {
       if (!entry) return;
       if (action === "magicitems-remove") await magicItem.removeEntry(entry);
       else if (action === "magicitems-spellbook") await magicItem.toggleSpellbook(entry);
+      else if (action === "magicitems-embed") await magicItem.embedEntry(entry);
+      else if (action === "magicitems-options") await MagicItemTab.openEntryOptions(magicItem, entry);
       else return;
 
       render();
@@ -204,6 +245,60 @@ export class MagicItemTab {
       event.stopPropagation();
       if (await MagicItemTab.onDrop({ event, magicItem })) render();
     });
+  }
+
+  /**
+   * Open the options dialog of an activity entry.
+   * @param {MagicItem} magicItem The magic item configuration.
+   * @param {object} entry The entry returned by {@link MagicItem#entries}.
+   * @returns {Promise<void>}
+   */
+  static async openEntryOptions(magicItem, entry) {
+    if (entry.kind !== "activity") return;
+
+    const content = await foundry.applications.handlebars.renderTemplate(OPTIONS_TEMPLATE, entryOptionsContext(entry));
+    await foundry.applications.api.DialogV2.prompt({
+      window: { title: game.i18n.format(translationKey("EntryOptionsTitle"), { name: entry.name }) },
+      position: { width: 560 },
+      content,
+      ok: {
+        label: game.i18n.localize("DND5E.Save"),
+        callback: (event, button) => MagicItemTab.saveEntryOptions(magicItem, entry, button),
+      },
+    });
+  }
+
+  /**
+   * Store the values collected by the options dialog.
+   * @param {MagicItem} magicItem The magic item configuration.
+   * @param {object} entry The entry returned by {@link MagicItem#entries}.
+   * @param {HTMLElement} button The dialog button that submitted the form.
+   * @returns {Promise<void>}
+   */
+  static async saveEntryOptions(magicItem, entry, button) {
+    const root = button?.closest?.("dialog") ?? button?.closest?.(".application") ?? null;
+    if (!root) return;
+
+    const field = (name) => root.querySelector(`[name="${name}"]`);
+    const value = (name) => field(name)?.value ?? "";
+    const checked = (name) => Boolean(field(name)?.checked);
+
+    await magicItem.setEntryUses(entry, { max: value("usesMax"), period: value("usesPeriod") });
+    await magicItem.setEntryVisibility(entry, {
+      attunement: checked("requireAttunement"),
+      identification: checked("requireIdentification"),
+      magic: checked("requireMagic"),
+      equipped: checked("requireEquipped"),
+    });
+    if (entry.isSpell) {
+      await magicItem.setEntryChallenge(entry, {
+        ability: value("challengeAbility"),
+        attack: value("challengeAttack"),
+        save: value("challengeSave"),
+        override: checked("challengeOverride"),
+      });
+    }
+    await magicItem.setEntryScaling(entry, { mode: value("scalingMode"), formula: "" });
   }
 
   /**

@@ -6,6 +6,7 @@
 import { MODULE_ID, MODULE_PATH, translationKey } from "../constants.js";
 import { MagicItem } from "../domain/magic-item.js";
 import { MagicItemTab } from "../features/magic-items/tab.js";
+import { logger } from "../logger.js";
 
 /** Tidy 5e Sheets API captured when the module announces readiness. */
 let tidyApi;
@@ -95,6 +96,54 @@ function registerDestructionHooks() {
 }
 
 /**
+ * Hide the spellbook spells whose activity requires the owning item to be equipped.
+ *
+ * dnd5e enforces `activity.visibility` natively, but has no "requires equipped" requirement; the
+ * module stores it in the activity flag and filters the prepared spellbook sections here.
+ * @param {Record<string, object>} spellbook The prepared spellbook sections.
+ * @returns {void}
+ */
+function filterSpellbook(spellbook) {
+  for (const [key, section] of Object.entries(spellbook)) {
+    if (!Array.isArray(section.items)) continue;
+    section.items = section.items.filter((spell) => {
+      const activity = spell.system?.linkedActivity;
+      if (!activity?.flags?.[MODULE_ID]?.requireEquipped) return true;
+      return activity.item?.system?.equipped === true;
+    });
+    if (key === "item" && !section.items.length) delete spellbook[key];
+  }
+}
+
+/**
+ * Apply the module visibility requirements to the actor spellbook.
+ * @returns {void}
+ */
+function registerSpellbookHooks() {
+  Hooks.on("dnd5e.prepareSheetContext", (sheet, _partId, context) => {
+    if (sheet.document?.documentName !== "Actor") return;
+    if (context?.spellbook) filterSpellbook(context.spellbook);
+  });
+}
+
+/**
+ * Recreate the embedded references of an imported item that no longer resolve.
+ * @returns {void}
+ */
+function registerEmbeddedHooks() {
+  Hooks.on("createItem", (item) => {
+    if (!game.user?.isGM) return;
+    if (!item.flags?.[MODULE_ID]?.enabled) return;
+    new MagicItem(item)
+      .materializeEmbedded()
+      .then((created) => {
+        if (created) logger.info(`Materialized ${created} embedded reference(s) for ${item.name}.`);
+      })
+      .catch((error) => logger.warn(`Could not materialize the embedded references of ${item.name}.`, error));
+  });
+}
+
+/**
  * Register every Magic Items feature hook once.
  * @returns {void}
  */
@@ -103,4 +152,6 @@ export function registerFeatureHooks() {
   registerSheetHooks();
   registerMagicPropertyHooks();
   registerDestructionHooks();
+  registerSpellbookHooks();
+  registerEmbeddedHooks();
 }

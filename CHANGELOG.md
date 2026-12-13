@@ -6,6 +6,10 @@
 - Entries are native item activities (`flags.magicitems.entry` and `flags.magicitems.sourceUuid`) and charges are the native item uses, so casting, recovery and destruction run through dnd5e.
 - `ModuleApi` with `whenReady`, `ready`, `status`, `error`, `getStatus()`, `open()` and `openSettings()`, plus the native Foundry 14 query service with explicit authorization and `QUERY_USER` checks.
 - Rebuilt `Magic Items`, `Magic Items: Item Feats` and `Magic Items: Item Tables` compendiums carrying activities, uses and document links.
+- Per-entry options dialog: limited uses and recovery of the single activity (`activity.uses`), visibility requirements, attack and save override (`spell.challenge`), and consumption scaling with the cast level (`consumption.scaling.mode = "level"`).
+- Entry link indicator: book for a compendium document, globe for a world document, box for an embedded copy, link slash when the reference is missing.
+- Embedded references: the download button stores a snapshot of the referenced spell or table in the item, and `createItem` recreates it in the `Magic Items: Embedded` world folder when the original document is missing, so the item travels without its compendium.
+- `requireEquipped` entry visibility applied to the actor spellbook through `dnd5e.prepareSheetContext`, since dnd5e 6 enforces attunement, identification and magic but has no equipped requirement.
 
 ### Changed
 

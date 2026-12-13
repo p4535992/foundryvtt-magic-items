@@ -72,16 +72,29 @@ const status = await game.modules.get("magicitems").socket.executeAsGM("getStatu
 Magic item entries are native dnd5e activities, so macros read and use them through the item
 document instead of a module-specific cache:
 
-| Data                                | Location                                                                                                                          |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Spell entry                         | `system.activities.<id>` of type `cast`, carrying `spell.uuid`, `spell.spellbook` and `consumption.targets[0].type = "itemUses"`. |
-| Feat entry                          | The feat's own activities cloned onto the item with the same `itemUses` consumption.                                              |
-| Roll table entry                    | `flags.magicitems.tables`, an array of `{uuid, name, img, usage, cost}`.                                                          |
-| Charges                             | `system.uses.max`, `system.uses.spent` and `system.uses.recovery`.                                                                |
-| Activation, sorting and destruction | `flags.magicitems.enabled`, `equipped`, `attuned`, `sorting`, `destroy`, `destroyCheck`, `destroyDC`, `destroyFlavorText`.        |
+| Data                                | Location                                                                                                                               |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Spell entry                         | `system.activities.<id>` of type `cast`, carrying `spell.uuid`, `spell.spellbook` and `consumption.targets[0].type = "itemUses"`.      |
+| Feat entry                          | The feat's own activities cloned onto the item with the same `itemUses` consumption.                                                   |
+| Roll table entry                    | `flags.magicitems.tables`, an array of `{uuid, name, img, usage, cost}`.                                                               |
+| Charges                             | `system.uses.max`, `system.uses.spent` and `system.uses.recovery`.                                                                     |
+| Per-entry limits                    | `system.activities.<id>.uses` (native activity uses, independent from the item charges).                                               |
+| Visibility                          | `system.activities.<id>.visibility.requireAttunement`, `requireIdentification`, `requireMagic` and `flags.magicitems.requireEquipped`. |
+| Attack and save override            | `system.activities.<id>.spell.ability` and `spell.challenge.{attack, save, override}`.                                                 |
+| Consumption scaling                 | `system.activities.<id>.consumption.targets[0].scaling.{mode, formula}` (`mode: "level"` scales with the cast level).                  |
+| Embedded copy                       | `flags.magicitems.embedded.{type, uuid, source}` on the activity, or an `embedded` object on the table row.                            |
+| Activation, sorting and destruction | `flags.magicitems.enabled`, `sorting`, `destroy`, `destroyCheck`, `destroyDC`, `destroyFlavorText`.                                    |
 
 Entries created through the tab carry `flags.magicitems.entry` and `flags.magicitems.sourceUuid`,
 which is how the tab lists them without touching activities created by hand.
+
+`visibility.requireAttunement`, `requireIdentification` and `requireMagic` are enforced by dnd5e itself
+(`Activity#isHidden` and `CastActivity#displayInSpellbook`). The module applies `requireEquipped` to the
+actor spellbook in its `dnd5e.prepareSheetContext` hook, because dnd5e has no such requirement.
+
+An embedded copy is a snapshot of the source document without `_id`, `_key`, `_stats`, `folder`,
+`ownership` and `sort`. On `createItem` the module recreates the snapshot in the `Magic Items: Embedded`
+world folder when the referenced document no longer resolves, then repoints `spell.uuid` or the table row.
 
 ```js
 const item = actor.items.getName("Staff of Power");

@@ -12,20 +12,6 @@
       </div>
 
       <div class="form-group">
-        <label>{{localize "magicitems.SheetActivation"}}</label>
-        <div class="form-fields">
-          <label class="checkbox">
-            <input type="checkbox" name="flags.magicitems.equipped" {{checked config.equipped}} />
-            {{localize "magicitems.SheetActivationEquipped"}}
-          </label>
-          <label class="checkbox">
-            <input type="checkbox" name="flags.magicitems.attuned" {{checked config.attuned}} />
-            {{localize "magicitems.SheetActivationAttuned"}}
-          </label>
-        </div>
-      </div>
-
-      <div class="form-group">
         <label>{{localize "magicitems.SheetSorting"}}</label>
         <div class="form-fields">
           <select name="flags.magicitems.sorting">{{selectOptions sortingOptions selected=config.sorting}}</select>
@@ -88,6 +74,10 @@
           <span class="magicitems-entry-name">
             {{name}}{{#if level}} <span class="magicitems-entry-level">({{level}})</span>{{/if}}
           </span>
+          <span class="magicitems-entry-link {{linkClass}}" data-tooltip="{{linkLabel}}" role="img"
+                aria-label="{{linkLabel}}">
+            <i class="fa-solid {{linkIcon}}" aria-hidden="true"></i>
+          </span>
           <input
             type="text"
             class="magicitems-entry-cost"
@@ -95,6 +85,11 @@
             value="{{cost}}"
             data-tooltip="{{localize 'magicitems.SheetEntryCost'}}"
           />
+          {{#if uses.max}}
+          <span class="magicitems-entry-uses" data-tooltip="{{localize 'magicitems.SheetEntryUses'}}">
+            {{uses.value}}/{{uses.max}}
+          </span>
+          {{/if}}
           {{#if isSpell}}
           <button type="button" class="unbutton" data-action="magicitems-spellbook"
                   data-tooltip="{{localize 'magicitems.SheetEntrySpellbook'}}">
@@ -105,6 +100,18 @@
           <select class="magicitems-entry-usage" data-entry-usage>
             {{selectOptions ../tableUsages selected=usage}}
           </select>
+          {{/if}}
+          {{#if canEmbed}}
+          <button type="button" class="unbutton" data-action="magicitems-embed"
+                  data-tooltip="{{localize 'magicitems.SheetEntryEmbed'}}">
+            <i class="fa-solid fa-download"></i>
+          </button>
+          {{/if}}
+          {{#if (eq kind "activity")}}
+          <button type="button" class="unbutton" data-action="magicitems-options"
+                  data-tooltip="{{localize 'magicitems.SheetEntryOptions'}}">
+            <i class="fa-solid fa-sliders"></i>
+          </button>
           {{/if}}
           <button type="button" class="unbutton" data-action="magicitems-use"
                   data-tooltip="{{localize 'magicitems.SheetEntryUse'}}">

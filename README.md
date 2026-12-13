@@ -48,6 +48,11 @@ duplicated in a parallel format:
 | `uses.autoDestroy` destroys the item on the last use, without any check or message.                                           | Three destruction modes (always, `1` on a d20, custom DC), a custom chat flavor and a chat announcement, still quantity-aware.             |
 | Roll tables are standalone documents; nothing links them to an item or to its charges.                                        | Table entries with three usage modes (as spell, as feat, at use): the module draws the table, uses the drawn items and spends the charges. |
 | The `spellbook` flag lives inside the cast activity sheet.                                                                    | One click on the entry decides whether the spell is listed in the actor "Additional Spells" section.                                       |
+| `activity.visibility` can hide an activity, but there is no "requires equipped" requirement.                                  | Per-entry visibility: equipped, identified, attuned and magical, all applied to the actor spellbook.                                       |
+| A single activity can be limited only through the `uses` block of its own sheet.                                              | Each entry can carry its own limited uses (e.g. `1` per day) next to the shared item charges.                                              |
+| Attack and save overrides live in the cast activity sheet, as raw formulas.                                                   | The entry options dialog sets the spellcasting ability, the attack bonus, the save DC and the override flag.                               |
+| Consuming extra resources to upcast is a checkbox buried in the activity consumption.                                         | One select marks the entry as scaling with the cast level, next to its charge cost.                                                        |
+| A `spell.uuid` breaks as soon as the compendium it points at is missing.                                                      | Any entry can embed a copy of its document in the item, so the item travels without the compendium it was built from.                      |
 | No ready-made content.                                                                                                        | Three compendiums (28 items, 6 feats, 2 roll tables) already wired this way.                                                               |
 
 Beyond the tab:
@@ -149,6 +154,32 @@ Activities tab of the item sheet, where the charge cost of each activity is show
 
 From here you can cast spells or use the item activities and monitor the consumption/recharges.
 
+### Entry controls
+
+Every row of the list reports where its document lives, so a broken reference is visible before the item is
+used:
+
+| Icon              | Meaning                                         |
+| ----------------- | ----------------------------------------------- |
+| Book (green)      | The entry points at a compendium document.      |
+| Globe (orange)    | The entry points at a world document.           |
+| Box (red)         | The entry carries its own copy of the document. |
+| Link slash (grey) | The referenced document cannot be found.        |
+
+- The **download** button embeds a copy of the referenced spell or table inside the item. The item then works
+  without the compendium it was built from: when it is imported into a world where the original document is
+  missing, the module recreates it in the `Magic Items: Embedded` folder and repoints the entry.
+- The **sliders** button opens the entry options: per-entry limited uses and recovery, the visibility
+  requirements (equipped, identified, attuned, magical), the attack and save override of a cast entry and its
+  consumption scaling. Attunement, identification and magic are native `activity.visibility` fields enforced by
+  dnd5e; the equipped requirement is applied by the module to the actor spellbook.
+
+<div align="center">
+
+![example7](/wiki/example7.png?raw=true)
+
+</div>
+
 ## Settings
 
 The module keeps only the settings that still change its behaviour:
@@ -180,13 +211,18 @@ DnDBeyond-like sheet) are out of scope.
 
 Magic item entries are native dnd5e activities, not module-specific flag arrays:
 
-| Data                                | Location                                                                                                                          |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Spell entry                         | `system.activities.<id>` of type `cast`, carrying `spell.uuid`, `spell.spellbook` and `consumption.targets[0].type = "itemUses"`. |
-| Feat entry                          | The feat's own activities cloned onto the item with the same `itemUses` consumption.                                              |
-| Roll table entry                    | `flags.magicitems.tables`, an array of `{uuid, name, img, usage, cost}`.                                                          |
-| Charges                             | `system.uses.max`, `system.uses.spent` and `system.uses.recovery`.                                                                |
-| Activation, sorting and destruction | `flags.magicitems.enabled`, `equipped`, `attuned`, `sorting`, `destroy`, `destroyCheck`, `destroyDC`, `destroyFlavorText`.        |
+| Data                                | Location                                                                                                                               |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Spell entry                         | `system.activities.<id>` of type `cast`, carrying `spell.uuid`, `spell.spellbook` and `consumption.targets[0].type = "itemUses"`.      |
+| Feat entry                          | The feat's own activities cloned onto the item with the same `itemUses` consumption.                                                   |
+| Roll table entry                    | `flags.magicitems.tables`, an array of `{uuid, name, img, usage, cost}`.                                                               |
+| Charges                             | `system.uses.max`, `system.uses.spent` and `system.uses.recovery`.                                                                     |
+| Per-entry limits                    | `system.activities.<id>.uses` (native activity uses, independent from the item charges).                                               |
+| Visibility                          | `system.activities.<id>.visibility.requireAttunement`, `requireIdentification`, `requireMagic` and `flags.magicitems.requireEquipped`. |
+| Attack and save override            | `system.activities.<id>.spell.ability` and `spell.challenge.{attack, save, override}`.                                                 |
+| Consumption scaling                 | `system.activities.<id>.consumption.targets[0].scaling.{mode, formula}` (`mode: "level"` scales with the cast level).                  |
+| Embedded copy                       | `flags.magicitems.embedded.{type, uuid, source}` on the activity, or an `embedded` object on the table row.                            |
+| Activation, sorting and destruction | `flags.magicitems.enabled`, `sorting`, `destroy`, `destroyCheck`, `destroyDC`, `destroyFlavorText`.                                    |
 
 Entries created through the tab carry `flags.magicitems.entry` and `flags.magicitems.sourceUuid`, which is how the tab
 lists them without touching activities created by hand in the native Activities tab.

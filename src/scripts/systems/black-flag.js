@@ -203,11 +203,15 @@ export const blackFlagSystem = Object.freeze({
 
   /**
    * Run a callback whenever an item sheet renders.
+   *
+   * Black Flag item sheets are ApplicationV2: Foundry fires one `render<Class>` hook per class of the
+   * inheritance chain (`renderBaseItemSheet` for the shared item sheet) and never the
+   * ApplicationV1 `renderItemSheet`, which would leave the tab without its listeners.
    * @param {(app: object, element: HTMLElement) => void} handler
    * @returns {void}
    */
   registerSheetRender(handler) {
-    Hooks.on("renderItemSheet", handler);
+    Hooks.on("renderBaseItemSheet", handler);
   },
 
   /**

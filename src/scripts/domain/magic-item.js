@@ -983,7 +983,7 @@ export class MagicItem {
     if (entry.kind !== "activity" || !entry.isSpell) return;
     if (!this.system.config().supportsChallenge) return;
     const activity = this.item.system.activities.get(entry.id);
-    if (!activity?.spell) return;
+    if (!castSpell(activity)) return;
 
     const current = castSpell(activity)?.challenge ?? {};
     const challenge = {
@@ -1041,7 +1041,7 @@ export class MagicItem {
   async #embedActivity(entry) {
     if (entry.kind !== "activity" || !entry.isSpell || entry.embedded) return false;
     const activity = this.item.system.activities.get(entry.id);
-    const uuid = activity?.spell?.uuid;
+    const uuid = castSpell(activity)?.uuid;
     if (!uuid) return false;
 
     const spell = await fromUuid(uuid);
@@ -1257,6 +1257,9 @@ export class MagicItem {
 
   /**
    * Create a drawn item on the owning actor and use it.
+   *
+   * dnd5e items are used through `use()`; Black Flag has no such entry point, so the item posts its
+   * own card instead of leaving the drawn item unused.
    * @param {object} document The item drawn from the roll table.
    * @returns {Promise<void>}
    */
@@ -1267,7 +1270,9 @@ export class MagicItem {
     const data = document.toObject();
     delete data._id;
     const [item] = await actor.createEmbeddedDocuments("Item", [data]);
-    await item?.use();
+    if (!item) return;
+    if (typeof item.use === "function") await item.use();
+    else await item.toMessage?.();
   }
 
   /**

@@ -7,18 +7,23 @@
 - Black Flag support: the tab is registered as an ApplicationV2 part on the Black Flag item sheets, the part context comes from a one-time wrap of `BaseItemSheet.prototype._preparePartContext` (Black Flag has no part-context hook) and the destruction check runs on `blackFlag.postActivateActivity`.
 - PF2e support: `Pf2eMagicItemTab` adds the same template as a tab of the ApplicationV1 PF2e item sheet (navigation entry plus section in the sheet body), and the template hides the recovery and detach controls the system cannot honour.
 - `SheetSave` localization key for the entry options dialog.
+- Per-system operator guides under `wiki/systems/` (`dnd5e.md`, `black-flag.md`, `pf2e.md` and the feature matrix in `README.md`), with the screenshots captured by the module lab on a real Foundry installation.
 
 ### Changed
 
 - `module.json` declares `black-flag` and `pf2e` next to `dnd5e` in `relationships.systems`, so the module can be enabled on the three systems.
 - The runtime hooks follow the profile: Tidy 5e Sheets and the `mgc` alignment are registered only on dnd5e, and the embedded-copy hooks only on the activity engine.
 - The API, the actor wrapper and the tab resolve their configuration object through `createMagicItem()`, so `ModuleApi#item()`, `actor()` and `items()` work on every supported system.
+- The `SheetEnabledHint` and `SheetDisabledNotice` strings no longer name dnd5e, because the tab is also offered on Black Flag and PF2e.
 
 ### Fixed
 
 - Using a stored PF2e entry that points to a compendium document no longer throws: PF2e refuses to build a chat card for an item no actor owns, so the entry posts its description with the owning actor as speaker.
 - Magic item entries now work on Black Flag: the system names the "spend one use of this item" consumption target `item` (dnd5e calls it `itemUses`), keeps the Cast data model in `system.spell` with `circle` and numeric `challenge` values, and has no `Item#createActivity`, `Item#updateActivity`, `Item#deleteActivity` or `Activity#use`, so creation, updates, deletion, activation and the destruction hook now go through the system profile.
 - Black Flag never spends the uses of the item a Cast activity belongs to, so `MagicItem#use()` spends the charges of a cast entry itself and runs the destruction check; the per-entry options dialog hides the attack and save override and the consumption scaling, which Black Flag stores as numeric modifiers and by amount.
+- The Magic Item tab was rendered but inert on Black Flag: its controls were wired on `renderItemSheet`, the ApplicationV1 hook, while Black Flag sheets are ApplicationV2 and fire `renderBaseItemSheet`, so no listener was attached and the charge buttons, the use button and the entry actions did nothing.
+- Using a roll table entry on Black Flag drew the table and then threw before spending the charges, because the drawn item was used through `Item#use()`, which Black Flag does not have; the item now posts its own card and the cost is spent.
+- `MagicItem#embedEntry()` read the linked spell from `activity.spell`, which exists only on dnd5e, so the download button of a Black Flag entry did nothing and the embedded copy could never be materialized; it now reads the spell through the same tolerant reader as the rest of the domain.
 
 ## [14.0.0] - 2026-12-12
 

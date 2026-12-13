@@ -52,6 +52,10 @@ On Black Flag a Cast activity delegates to the cached spell and never spends the
 module spends the charges of a cast entry itself and runs the destruction check; the per-entry options dialog hides the
 attack and save override and the consumption scaling, because Black Flag stores numeric modifiers and scales by amount.
 
+Each system has its own operator guide, with the stored fields, the differences and dedicated screenshots:
+[dnd5e](wiki/systems/dnd5e.md), [Black Flag](wiki/systems/black-flag.md) and [Pathfinder 2e](wiki/systems/pf2e.md).
+The [feature matrix](wiki/systems/README.md) summarizes which control exists on which system.
+
 ## What it adds to the dnd5e system
 
 dnd5e 6 can already cast spells and use feats from an item: a `cast` activity with an `itemUses` consumption
@@ -337,6 +341,7 @@ npm install
 | `build/`                 | Build, pack, release, link and validation tooling.                            |
 | `tests/`                 | Node test suite executed with `node --test`.                                  |
 | `wiki/`                  | Developer documentation shipped inside the release archive.                   |
+| `wiki/systems/`          | Operator guides per game system, with the screenshots of each sheet.          |
 
 ## Local Foundry configuration
 

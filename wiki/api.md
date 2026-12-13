@@ -299,6 +299,9 @@ behave identically. Tidy renders a sheet through `ApplicationV2`, which also emi
 subclasses, hence the explicit Tidy check before injecting the native part. `buildContext()` also sets `hasRecovery` and
 `supportsDetach`, which hide the recovery and detach controls on the systems that cannot honour them.
 
+The operator guides of the three systems describe the stored fields and the differences in detail:
+[dnd5e](systems/dnd5e.md), [Black Flag](systems/black-flag.md) and [Pathfinder 2e](systems/pf2e.md).
+
 ## Removed in the dnd5e 6 rebuild
 
 The previous macro helpers (`actor`, `roll`, `magicItemAttack`, `magicItemAttackFast`,

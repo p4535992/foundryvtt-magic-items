@@ -67,7 +67,7 @@ export const pf2eSystem = Object.freeze({
   },
 
   /**
-   * PF2e item sheets are ApplicationV1 sheets without parts, so the tab injects its own section.
+   * PF2e item sheets are ApplicationV1 sheets without parts, so the tab inserts its own section.
    * @returns {Function[]}
    */
   sheetClasses() {

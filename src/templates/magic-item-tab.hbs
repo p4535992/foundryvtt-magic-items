@@ -45,13 +45,18 @@
       <div class="form-group">
         <label>{{localize "magicitems.SheetCharges"}}</label>
         <div class="form-fields">
-          <input type="text" data-uses-max value="{{uses.max}}" placeholder="0" />
+          <input
+            type="text"
+            data-uses-max
+            value="{{uses.max}}"
+            placeholder="0"
+          />
           <span class="magicitems-uses">{{uses.value}}</span>
-          <button type="button" class="unbutton" data-action="magicitems-charges" data-amount="-1"
+          <button type="button" class="unbutton always-interactive" data-action="magicitems-charges" data-amount="-1"
                   data-tooltip="{{localize 'magicitems.SheetSpendCharge'}}">
             <i class="fa-solid fa-minus"></i>
           </button>
-          <button type="button" class="unbutton" data-action="magicitems-charges" data-amount="1"
+          <button type="button" class="unbutton always-interactive" data-action="magicitems-charges" data-amount="1"
                   data-tooltip="{{localize 'magicitems.SheetRestoreCharge'}}">
             <i class="fa-solid fa-plus"></i>
           </button>
@@ -151,7 +156,7 @@
             <i class="fa-solid fa-sliders"></i>
           </button>
           {{/if}}
-          <button type="button" class="unbutton" data-action="magicitems-use"
+          <button type="button" class="unbutton always-interactive" data-action="magicitems-use"
                   data-tooltip="{{localize 'magicitems.SheetEntryUse'}}">
             <i class="fa-solid fa-dice-d20"></i>
           </button>

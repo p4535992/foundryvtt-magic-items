@@ -43,7 +43,7 @@ receive the tab and which hooks fire when an entry is used.
 | -------------- | ------------ | ----------------------------------------------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------- |
 | dnd5e 6.x      | `activities` | Native `cast` activities flagged as entries                                                                 | `system.uses` | ApplicationV2 part on `ItemSheet5e` and `ContainerSheet`, plus the Tidy 5e Sheets item tab               |
 | Black Flag 3.x | `activities` | Native activities flagged as entries (same shape as dnd5e 6)                                                | `system.uses` | ApplicationV2 part on the Black Flag item sheets (`EquipmentSheet`, `ContainerSheet`, `FeatureSheet`, …) |
-| Pathfinder 2e  | `pf2e`       | The spell embedded in `system.spell` of a consumable (scroll, wand, spell gem), other entries as references | `system.uses` | Section appended to the ApplicationV1 PF2e item sheet                                                    |
+| Pathfinder 2e  | `pf2e`       | The spell embedded in `system.spell` of a consumable (scroll, wand, spell gem), other entries as references | `system.uses` | Tab inserted in the ApplicationV1 PF2e item sheet (navigation entry plus section in the sheet body)      |
 
 `mgc` alignment, the actor spellbook filter and the embedded copies are dnd5e-only: Black Flag has no `mgc` property and
 no spellbook context hook, and PF2e keeps the spell inside the item, so it needs no external reference to protect.
@@ -245,20 +245,24 @@ All information about the API and the sheet integration can be found in [API](./
 
 The module targets Foundry VTT 14 and the following game systems:
 
-| **System**                                                   | **Compatibility** | **Additional information**                                                                                                                          |
-| ------------------------------------------------------------ | :---------------: | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [dnd5e](https://foundryvtt.com/packages/dnd5e) 6.x           |        ✔️         | Verified with dnd5e 6.1.2. Native item and actor sheets plus Tidy 5e Sheets.                                                                        |
-| [Black Flag](https://foundryvtt.com/packages/black-flag) 3.x |        ✔️         | Verified against Black Flag 3.0.079 sources. Same activity engine as dnd5e 6, so the tab behaves the same; no `mgc` property and no spellbook hook. |
-| [Pathfinder 2e](https://foundryvtt.com/packages/pf2e) 8.x    |        ✔️         | Verified against PF2e 8.7.2 sources. Entries map onto the native embedded spell of a consumable and onto `system.uses`.                             |
+| **System**                                                   | **Compatibility** | **Additional information**                                                                                                                                 |
+| ------------------------------------------------------------ | :---------------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [dnd5e](https://foundryvtt.com/packages/dnd5e) 6.x           |        ✔️         | Verified with dnd5e 6.1.2. Native item and actor sheets plus Tidy 5e Sheets.                                                                               |
+| [Black Flag](https://foundryvtt.com/packages/black-flag) 3.x |        ✔️         | Verified with Black Flag 3.0.079 on Foundry 14.371. Same activity engine as dnd5e 6, so the tab behaves the same; no `mgc` property and no spellbook hook. |
+| [Pathfinder 2e](https://foundryvtt.com/packages/pf2e) 8.x    |        ✔️         | Verified with PF2e 8.7.2 on Foundry 14.371. Entries map onto the native embedded spell of a consumable and onto `system.uses`.                             |
 
 Sheet families:
 
-| **Sheet**                                                                              | **Compatibility** | **Additional information**                                                                           |
-| -------------------------------------------------------------------------------------- | :---------------: | ---------------------------------------------------------------------------------------------------- |
-| Native dnd5e 6 item and actor sheets (`ItemSheet5e`, `ContainerSheet`, `ActorSheet5e`) |        ✔️         | The Magic Item tab is injected as an ApplicationV2 sheet part.                                       |
-| [Tidy 5e Sheets](https://github.com/kgar/foundry-vtt-tidy-5e-sheets/)                  |        ✔️         | Item tab registered through `registerItemTab` and `models.HandlebarsTab`; verified with Tidy 15.2.0. |
-| Native Black Flag item sheets                                                          |        ✔️         | ApplicationV2 part registered on the Black Flag item sheet classes.                                  |
-| Native PF2e item sheet                                                                 |        ✔️         | ApplicationV1 sheet without parts, so the section is appended to the sheet form on every render.     |
+| **Sheet**                                                                              | **Compatibility** | **Additional information**                                                                            |
+| -------------------------------------------------------------------------------------- | :---------------: | ----------------------------------------------------------------------------------------------------- |
+| Native dnd5e 6 item and actor sheets (`ItemSheet5e`, `ContainerSheet`, `ActorSheet5e`) |        ✔️         | The Magic Item tab is injected as an ApplicationV2 sheet part.                                        |
+| [Tidy 5e Sheets](https://github.com/kgar/foundry-vtt-tidy-5e-sheets/)                  |        ✔️         | Item tab registered through `registerItemTab` and `models.HandlebarsTab`; verified with Tidy 15.2.0.  |
+| Native Black Flag item sheets                                                          |        ✔️         | ApplicationV2 part registered on the Black Flag item sheet classes.                                   |
+| Native PF2e item sheet                                                                 |        ✔️         | ApplicationV1 sheet without parts: the tab adds its navigation entry and its section on every render. |
+
+On dnd5e 6 and Black Flag the sheets open in play mode, so the configuration controls follow the sheet mode: switch the
+sheet to edit mode (the mode toggle in the window header) to change the flags, while the use and charge buttons stay
+active thanks to the `always-interactive` class those systems honour.
 
 Other sheet modules are not supported: third-party rewrites of the dnd5e sheets (for example the Compact
 DnDBeyond-like sheet) are out of scope.

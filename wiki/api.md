@@ -292,7 +292,7 @@ ui.notifications.info(`synced ${summary.synced}, orphaned ${summary.orphaned}, d
 | Native dnd5e 6 item sheet | `MagicItemTab.register()` adds the `magicitems` part and tab to `ItemSheet5e` and `ContainerSheet`; `renderItemSheet5e` wires the controls.                                     |
 | Tidy 5e Sheets            | `tidy5e-sheet.ready` registers the same template with `api.registerItemTab(new api.models.HandlebarsTab({...}))`; `isTidy5eItemSheet` keeps the native part out of Tidy sheets. |
 | Black Flag item sheets    | The same part and tab are added to the Black Flag item sheet classes; the part context comes from a wrapper on `BaseItemSheet.prototype._preparePartContext`.                   |
-| PF2e item sheet           | `Pf2eMagicItemTab` renders the template into the ApplicationV1 sheet form on every `renderItemSheet`, since PF2e sheets have no parts.                                          |
+| PF2e item sheet           | `Pf2eMagicItemTab` inserts a navigation entry and the template section into the ApplicationV1 sheet form on every `renderItemSheet`, since PF2e sheets have no parts.           |
 
 The dnd5e and Tidy paths share `MagicItemTab.buildContext()`, so the template, the controls and the `enabled` condition
 behave identically. Tidy renders a sheet through `ApplicationV2`, which also emits `renderItemSheet5e` for its

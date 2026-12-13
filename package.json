@@ -6,14 +6,20 @@
   "type": "module",
   "main": "module.js",
   "license": "SEE LICENSE IN LICENSE",
-  "author": "PwQt",
+  "author": "p4535992",
+  "contributors": [
+    {
+      "name": "PwQt",
+      "url": "https://github.com/PwQt/magic-items-2"
+    }
+  ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/PwQt/magic-items-2.git"
+    "url": "git+https://github.com/p4535992/foundryvtt-magic-items-dnd5e.git"
   },
-  "homepage": "https://github.com/PwQt/magic-items-2#readme",
+  "homepage": "https://github.com/p4535992/foundryvtt-magic-items-dnd5e#readme",
   "bugs": {
-    "url": "https://github.com/PwQt/magic-items-2/issues"
+    "url": "https://github.com/p4535992/foundryvtt-magic-items-dnd5e/issues"
   },
   "engines": {
     "node": ">=24.14.1 <25"

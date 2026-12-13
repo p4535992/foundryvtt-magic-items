@@ -10,6 +10,10 @@
   },
   "authors": [
     {
+      "name": "p4535992",
+      "url": "https://github.com/p4535992"
+    },
+    {
       "name": "PwQt",
       "url": "https://github.com/PwQt/magic-items-2",
       "discord": "PwQt#7620"
@@ -177,12 +181,12 @@
   },
   "socket": false,
   "library": false,
-  "url": "https://github.com/PwQt/magic-items-2",
-  "manifest": "https://github.com/PwQt/magic-items-2/releases/latest/download/module.json",
-  "download": "https://github.com/PwQt/magic-items-2/releases/latest/download/module.zip",
-  "license": "https://github.com/PwQt/magic-items-2/blob/master/LICENSE",
-  "readme": "https://github.com/PwQt/magic-items-2/blob/master/README.md",
-  "bugs": "https://github.com/PwQt/magic-items-2/issues",
-  "changelog": "https://github.com/PwQt/magic-items-2/releases",
+  "url": "https://github.com/p4535992/foundryvtt-magic-items-dnd5e",
+  "manifest": "https://github.com/p4535992/foundryvtt-magic-items-dnd5e/releases/latest/download/module.json",
+  "download": "https://github.com/p4535992/foundryvtt-magic-items-dnd5e/releases/download/14.0.0/module.zip",
+  "license": "https://github.com/p4535992/foundryvtt-magic-items-dnd5e/blob/main/LICENSE",
+  "readme": "https://github.com/p4535992/foundryvtt-magic-items-dnd5e/blob/main/README.md",
+  "bugs": "https://github.com/p4535992/foundryvtt-magic-items-dnd5e/issues",
+  "changelog": "https://github.com/p4535992/foundryvtt-magic-items-dnd5e/releases",
   "media": []
 }

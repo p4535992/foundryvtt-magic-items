@@ -7,7 +7,7 @@
  */
 
 import { MODULE_ID } from "../constants.js";
-import { MagicItem } from "./magic-item.js";
+import { createMagicItem, MagicItem } from "./magic-item.js";
 
 /**
  * Expose the magic items of an actor.
@@ -27,7 +27,7 @@ export class ActorMagicItems {
   get items() {
     return this.#supported()
       .filter((item) => item.flags?.[MODULE_ID]?.enabled)
-      .map((item) => new MagicItem(item));
+      .map((item) => createMagicItem(item));
   }
 
   /**
@@ -35,7 +35,7 @@ export class ActorMagicItems {
    * @returns {MagicItem[]}
    */
   get all() {
-    return this.#supported().map((item) => new MagicItem(item));
+    return this.#supported().map((item) => createMagicItem(item));
   }
 
   /**

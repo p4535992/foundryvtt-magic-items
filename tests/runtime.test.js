@@ -70,6 +70,7 @@ test("lifecycle exposes the public API and active socket after services are read
   const renderHooks = new Map();
   globalThis.Hooks = {
     on: (name, handler) => renderHooks.set(name, handler),
+    once: (name, handler) => renderHooks.set(name, handler),
     callAll: (...args) => emitted.push(args),
   };
   t.after(() => {

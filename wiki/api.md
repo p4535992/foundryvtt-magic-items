@@ -120,7 +120,7 @@ const status = await game.modules.get("magicitems").socket.executeAsGM("getStatu
 
 ## Item data model
 
-Magic item entries are native dnd5e activities, so macros read and use them through the item
+On dnd5e and Black Flag, magic item entries are native activities, so macros read and use them through the item
 document instead of a module-specific cache:
 
 | Data                                | Location                                                                                                                               |
@@ -139,6 +139,18 @@ document instead of a module-specific cache:
 
 Entries created through the tab carry `flags.magicitems.entry` and `flags.magicitems.sourceUuid`,
 which is how the tab lists them without touching activities created by hand.
+
+Pathfinder 2e has no activities, so `Pf2eMagicItem` writes the native consumable data instead:
+
+| Data             | Location                                                                                                                             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Embedded spell   | `system.spell` of a `consumable` with `category` `scroll`, `wand` or `spell-gem`, plus `flags.magicitems.nativeSpell` (source UUID). |
+| Other entries    | `flags.magicitems.entries`, an array of `{uuid, name, img, kind, level, cost}`.                                                      |
+| Roll table entry | `flags.magicitems.tables`, an array of `{uuid, name, img, usage, cost}`.                                                             |
+| Charges          | `system.uses.max` and `system.uses.value`.                                                                                           |
+
+`createMagicItem(item)` returns the configuration object of the running system (`MagicItem` on dnd5e and Black Flag,
+`Pf2eMagicItem` on PF2e) and both classes expose the same surface, so a macro written against one works on the other.
 
 `flags.magicitems.enabled` switches the module off for a single item: the tab keeps only the checkbox, and the
 item falls back to the plain dnd5e behaviour (native activities and uses, no destruction check, no spellbook
@@ -279,10 +291,13 @@ ui.notifications.info(`synced ${summary.synced}, orphaned ${summary.orphaned}, d
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Native dnd5e 6 item sheet | `MagicItemTab.register()` adds the `magicitems` part and tab to `ItemSheet5e` and `ContainerSheet`; `renderItemSheet5e` wires the controls.                                     |
 | Tidy 5e Sheets            | `tidy5e-sheet.ready` registers the same template with `api.registerItemTab(new api.models.HandlebarsTab({...}))`; `isTidy5eItemSheet` keeps the native part out of Tidy sheets. |
+| Black Flag item sheets    | The same part and tab are added to the Black Flag item sheet classes; the part context comes from a wrapper on `BaseItemSheet.prototype._preparePartContext`.                   |
+| PF2e item sheet           | `Pf2eMagicItemTab` renders the template into the ApplicationV1 sheet form on every `renderItemSheet`, since PF2e sheets have no parts.                                          |
 
-Both paths share `MagicItemTab.buildContext()`, so the template, the controls and the `enabled` condition behave
-identically. Tidy renders a sheet through `ApplicationV2`, which also emits `renderItemSheet5e` for its subclasses,
-hence the explicit Tidy check before injecting the native part.
+The dnd5e and Tidy paths share `MagicItemTab.buildContext()`, so the template, the controls and the `enabled` condition
+behave identically. Tidy renders a sheet through `ApplicationV2`, which also emits `renderItemSheet5e` for its
+subclasses, hence the explicit Tidy check before injecting the native part. `buildContext()` also sets `hasRecovery` and
+`supportsDetach`, which hide the recovery and detach controls on the systems that cannot honour them.
 
 ## Removed in the dnd5e 6 rebuild
 

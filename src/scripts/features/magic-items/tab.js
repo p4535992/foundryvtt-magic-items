@@ -4,7 +4,8 @@
  */
 
 import { MODULE_ID, MODULE_PATH, translationKey } from "../../constants.js";
-import { MagicItem } from "../../domain/magic-item.js";
+import { createMagicItem, MagicItem } from "../../domain/magic-item.js";
+import { getSystemProfile } from "../../systems/current.js";
 
 /** Identifier shared by the sheet part and its tab. */
 const PART_ID = MODULE_ID;
@@ -24,23 +25,21 @@ const LINK_STATES = Object.freeze({
   missing: { icon: "fa-link-slash", label: "EntryLinkMissing" },
 });
 
+/** Tidy 5e Sheets API captured when the module announces readiness. */
+let tidyApi;
+
 /**
  * Build the context shared by the tab and the entry options dialog.
  * @param {object} entry The entry returned by {@link MagicItem#entries}.
  * @returns {object}
  */
 function entryOptionsContext(entry) {
+  const config = getSystemProfile()?.config() ?? {};
   return {
     entry,
-    recoveryPeriods: CONFIG.DND5E.limitedUsePeriods.recoveryOptions,
-    abilities: [
-      { value: "", label: game.i18n.localize(translationKey("EntryOptionsFlat")) },
-      ...Object.entries(CONFIG.DND5E.abilities).map(([value, { label }]) => ({ value, label })),
-    ],
-    scalingModes: [
-      { value: "", label: game.i18n.localize("DND5E.CONSUMPTION.Scaling.None") },
-      { value: "level", label: game.i18n.localize("DND5E.CONSUMPTION.Scaling.SlotLevel") },
-    ],
+    recoveryPeriods: config.recoveryPeriods ?? {},
+    abilities: config.abilities ?? [],
+    scalingModes: config.scalingModes ?? [],
   };
 }
 
@@ -61,22 +60,40 @@ export class MagicItemTab {
    * @returns {void}
    */
   static register() {
-    const sheets = [
-      globalThis.dnd5e?.applications?.item?.ItemSheet5e,
-      globalThis.dnd5e?.applications?.item?.ContainerSheet,
-    ].filter((SheetClass) => typeof SheetClass === "function" && SheetClass.PARTS && Array.isArray(SheetClass.TABS));
+    const profile = getSystemProfile();
+    if (profile?.engine !== "activities") return;
 
-    for (const SheetClass of sheets) {
-      SheetClass.PARTS[PART_ID] = { template: TEMPLATE, scrollable: [""] };
+    for (const SheetClass of profile.sheetClasses()) {
+      if (typeof SheetClass !== "function" || !SheetClass.PARTS || !Array.isArray(SheetClass.TABS)) continue;
+      SheetClass.PARTS[PART_ID] = { ...profile.sheetPart(), template: TEMPLATE, scrollable: [""] };
       if (SheetClass.TABS.some((tab) => tab.tab === PART_ID)) continue;
       SheetClass.TABS.push({
         tab: PART_ID,
         label: translationKey("TabLabel"),
-        condition: (document) => MagicItem.supports(document) && MagicItem.isAllowed(),
+        /**
+         * Show the tab on the items the module supports.
+         * @param {object} [document] The item being rendered.
+         * @returns {boolean}
+         */
+        condition(document) {
+          const item = document ?? this?.document ?? this?.item;
+          return MagicItem.supports(item) && MagicItem.isAllowed();
+        },
       });
     }
 
-    Hooks.on("dnd5e.prepareSheetContext", MagicItemTab.prepareContext);
+    profile.registerSheetContext((sheet, partId, context) => MagicItemTab.prepareContext(sheet, partId, context));
+    profile.registerSheetRender((app, element) => {
+      // Tidy item sheets receive the same template through its own API, so the native part is skipped.
+      if (tidyApi?.isTidy5eItemSheet?.(app)) return;
+      MagicItemTab.onRender(app, element);
+    });
+
+    if (profile.id === "dnd5e") {
+      Hooks.once("tidy5e-sheet.ready", (api) => {
+        tidyApi = api;
+      });
+    }
   }
 
   /**
@@ -88,6 +105,7 @@ export class MagicItemTab {
    */
   static prepareContext(sheet, partId, context) {
     if (partId !== PART_ID) return;
+    context.tab ??= { id: PART_ID, group: "primary", cssClass: "" };
     Object.assign(context, MagicItemTab.buildContext(sheet.document));
   }
 
@@ -97,7 +115,9 @@ export class MagicItemTab {
    * @returns {object} Context exposing the `magicItem` root.
    */
   static buildContext(item) {
-    const magicItem = new MagicItem(item);
+    const magicItem = createMagicItem(item);
+    const config = magicItem.system.config();
+    const recoveryPeriods = config.recoveryPeriods ?? {};
     return {
       magicItem: {
         config: magicItem.flags,
@@ -111,12 +131,11 @@ export class MagicItemTab {
             linkClass: `magicitems-entry-link--${entry.link}`,
           };
         }),
-        recoveryPeriods: CONFIG.DND5E.limitedUsePeriods.recoveryOptions,
-        recoveryTypes: [
-          { value: "recoverAll", label: game.i18n.localize("DND5E.USES.Recovery.Type.RecoverAll") },
-          { value: "loseAll", label: game.i18n.localize("DND5E.USES.Recovery.Type.LoseAll") },
-          { value: "formula", label: game.i18n.localize("DND5E.USES.Recovery.Type.Formula") },
-        ],
+        recoveryPeriods,
+        recoveryTypes: config.recoveryTypes,
+        // Systems without recovery periods and without detached copies hide the related controls.
+        hasRecovery: Object.keys(recoveryPeriods).length > 0,
+        supportsDetach: config.supportsDetach !== false,
         sortingOptions: magicItem.sortingOptions,
         tableUsages: magicItem.tableUsages,
         uses: magicItem.uses,
@@ -132,7 +151,7 @@ export class MagicItemTab {
    */
   static onRender(app, element) {
     const root = element instanceof HTMLElement ? element : element?.[0];
-    const section = root?.querySelector(`section[data-application-part="${PART_ID}"]`);
+    const section = root?.querySelector(`[data-application-part="${PART_ID}"]`);
     if (!section) return;
 
     const item = app.document ?? app.item;
@@ -143,7 +162,7 @@ export class MagicItemTab {
       return;
     }
 
-    MagicItemTab.activateListeners({ app, section, magicItem: new MagicItem(item) });
+    MagicItemTab.activateListeners({ app, section, magicItem: createMagicItem(item) });
   }
 
   /**
@@ -295,7 +314,7 @@ export class MagicItemTab {
       position: { width: 560 },
       content,
       ok: {
-        label: game.i18n.localize("DND5E.Save"),
+        label: magicItem.system.config().saveLabel,
         callback: (event, button) => MagicItemTab.saveEntryOptions(magicItem, entry, button),
       },
     });

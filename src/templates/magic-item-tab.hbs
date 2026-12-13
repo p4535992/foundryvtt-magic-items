@@ -58,6 +58,7 @@
         </div>
       </div>
 
+      {{#if hasRecovery}}
       <div class="form-group">
         <label>{{localize "magicitems.SheetRecharge"}}</label>
         <div class="form-fields">
@@ -68,6 +69,7 @@
           {{/if}}
         </div>
       </div>
+      {{/if}}
     </fieldset>
 
     <fieldset class="magicitems-entries">
@@ -78,10 +80,12 @@
                   data-tooltip="{{localize 'magicitems.SheetSyncEntries'}}">
             <i class="fa-solid fa-rotate"></i>
           </button>
+          {{#if supportsDetach}}
           <button type="button" class="unbutton" data-action="magicitems-detach-all"
                   data-tooltip="{{localize 'magicitems.SheetDetachAll'}}">
             <i class="fa-solid fa-scissors"></i>
           </button>
+          {{/if}}
           <button type="button" class="unbutton" data-action="magicitems-remove-all"
                   data-tooltip="{{localize 'magicitems.SheetRemoveAll'}}">
             <i class="fa-solid fa-trash"></i>

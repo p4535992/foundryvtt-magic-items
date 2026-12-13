@@ -1,17 +1,21 @@
 /**
- * Model the magic item configuration of a dnd5e item.
+ * Model the magic item configuration of an item.
  *
  * Entries are native activities flagged as magic item entries, charges live in
  * `system.uses` and only the settings without a native equivalent are stored in
- * `flags.magicitems`.
+ * `flags.magicitems`. The system-specific primitives come from the system profile, so the same
+ * class drives dnd5e and Black Flag.
  * @module
  */
 
 import { MODULE_ID, translationKey } from "../constants.js";
 import { logger } from "../logger.js";
+import { getSystemProfile } from "../systems/current.js";
+import { dnd5eSystem } from "../systems/dnd5e.js";
 import { buildCastActivity, buildFeatActivities } from "./activity-builder.js";
+import { Pf2eMagicItem } from "./pf2e-magic-item.js";
 
-/** Item types that can carry magic item configuration. */
+/** Item types that can carry magic item configuration on dnd5e. */
 export const ACCEPTED_ITEM_TYPES = Object.freeze(["weapon", "equipment", "consumable", "tool", "backpack", "feat"]);
 
 /** Defaults of the module flag, merged over the stored value. */
@@ -154,6 +158,7 @@ export class MagicItem {
    */
   constructor(item) {
     this.item = item;
+    this.system = getSystemProfile() ?? dnd5eSystem;
   }
 
   /**
@@ -162,7 +167,7 @@ export class MagicItem {
    * @returns {boolean}
    */
   static supports(document) {
-    return ACCEPTED_ITEM_TYPES.includes(document?.type);
+    return (getSystemProfile() ?? dnd5eSystem).supports(document);
   }
 
   /**
@@ -174,31 +179,15 @@ export class MagicItem {
   }
 
   /**
-   * Ensure a physical magic item carries the `mgc` property.
+   * Ensure a physical magic item carries the property the system needs.
    *
-   * dnd5e only lists the cast activities of an item in the actor spellbook, and only keeps them
-   * usable, while `system.magicAvailable` is true, which for physical items requires `mgc`.
+   * The system profile owns this step: dnd5e adds `mgc`, Black Flag and PF2e need nothing.
    * @param {object} item The item document being created or updated.
    * @param {object} [changes] The update data, mutated in place; omitted while creating.
    * @returns {void}
    */
   static ensureMagical(item, changes) {
-    const enabled = changes
-      ? (foundry.utils.getProperty(changes, `flags.${MODULE_ID}.enabled`) ?? item.flags?.[MODULE_ID]?.enabled)
-      : item.flags?.[MODULE_ID]?.enabled;
-    if (!enabled) return;
-
-    const properties = item.system?.properties;
-    if (!(properties instanceof Set) || !item.system.validProperties?.has?.("mgc")) return;
-
-    const incoming = changes ? foundry.utils.getProperty(changes, "system.properties") : null;
-    const next = new Set(incoming instanceof Set ? incoming : (incoming ?? properties));
-    if (next.has("mgc")) return;
-
-    next.add("mgc");
-    const value = Array.from(next);
-    if (changes) foundry.utils.setProperty(changes, "system.properties", value);
-    else item.updateSource({ "system.properties": value });
+    (getSystemProfile() ?? dnd5eSystem).ensureMagical(item, changes);
   }
 
   /**
@@ -412,7 +401,7 @@ export class MagicItem {
       id: table.uuid,
       kind: "table",
       name: table.name ?? table.uuid,
-      img: table.img ?? "systems/dnd5e/icons/svg/dice/d20.svg",
+      img: table.img ?? this.system.tableIcon,
       level: null,
       cost: String(table.cost ?? "1"),
       isSpell: false,
@@ -545,7 +534,7 @@ export class MagicItem {
     await this.item.updateActivity(entry.id, {
       name: document.name,
       img: document.img,
-      spell: { uuid: document.uuid, level: Number(document.system?.level ?? 0) },
+      spell: { uuid: document.uuid, level: this.system.spellLevel(document) },
       flags: { [MODULE_ID]: { embedded: snapshot("spell", document), detached: false, sourceUuid: document.uuid } },
     });
     return true;
@@ -727,7 +716,7 @@ export class MagicItem {
         await this.item.updateActivity(activity.id, {
           name: spell.name,
           img: spell.img,
-          spell: { level: Number(spell.system?.level ?? 0) },
+          spell: { level: this.system.spellLevel(spell) },
           flags: { [MODULE_ID]: { embedded: { type: "spell", uuid, source: embeddableSource(spell) } } },
         });
         summary.synced += 1;
@@ -1289,4 +1278,19 @@ export class MagicItem {
     if (period === "recharge" && !data.formula) data.formula = "6";
     await this.item.update({ "system.uses.recovery": [data] });
   }
+}
+
+/**
+ * Build the configuration object of an item with the class of the running system.
+ *
+ * dnd5e and Black Flag share the activity engine, so they share {@link MagicItem}; PF2e has no
+ * activities and maps its entries on the native embedded spell, so it gets {@link Pf2eMagicItem}.
+ * The two classes expose the same surface, which is why the tab, the actor wrapper and the API do
+ * not need to know which one they hold.
+ * @param {object} item The item document.
+ * @returns {MagicItem|Pf2eMagicItem} The configuration object of the item.
+ */
+export function createMagicItem(item) {
+  const profile = getSystemProfile() ?? dnd5eSystem;
+  return profile.engine === "pf2e" ? new Pf2eMagicItem(item) : new MagicItem(item);
 }

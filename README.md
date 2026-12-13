@@ -23,14 +23,30 @@
 
 ### If you want to buy me a coffee [![alt-text](https://img.shields.io/badge/-Patreon-%23ff424d?style=for-the-badge)](https://www.patreon.com/p4535992)
 
-This module for Foundry VTT, specific to the **DnD5e system**, adds the ability to create magical items with spells or feats that belong to the item itself, such as staffs or magic
-wands, which will be automatically inherited from the character who owns the item.
+This module for Foundry VTT adds the ability to create magical items with spells or feats that belong to the item itself, such as staffs or magic
+wands, which will be automatically inherited from the character who owns the item. It runs on **dnd5e 6**, **Black Flag** and
+**Pathfinder 2e**, and stores everything in the native documents of the running system.
 
 ---
 
 An official continuation of [Magic Items](https://gitlab.com/riccisi/foundryvtt-magic-items/).
 
 If you have an issue that requires quick contact, I've created a [Discord](https://discord.gg/58s7xnNC4j) community.
+
+## Supported systems
+
+The module describes each system with a small profile (`src/scripts/systems/`) and keeps one code path for the magic item
+logic: a profile only declares which item types can carry the configuration, where the charges live, which sheet classes
+receive the tab and which hooks fire when an entry is used.
+
+| System         | Engine       | Entries                                                                                                     | Charges       | Sheet integration                                                                                        |
+| -------------- | ------------ | ----------------------------------------------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------- |
+| dnd5e 6.x      | `activities` | Native `cast` activities flagged as entries                                                                 | `system.uses` | ApplicationV2 part on `ItemSheet5e` and `ContainerSheet`, plus the Tidy 5e Sheets item tab               |
+| Black Flag 3.x | `activities` | Native activities flagged as entries (same shape as dnd5e 6)                                                | `system.uses` | ApplicationV2 part on the Black Flag item sheets (`EquipmentSheet`, `ContainerSheet`, `FeatureSheet`, …) |
+| Pathfinder 2e  | `pf2e`       | The spell embedded in `system.spell` of a consumable (scroll, wand, spell gem), other entries as references | `system.uses` | Section appended to the ApplicationV1 PF2e item sheet                                                    |
+
+`mgc` alignment, the actor spellbook filter and the embedded copies are dnd5e-only: Black Flag has no `mgc` property and
+no spellbook context hook, and PF2e keeps the spell inside the item, so it needs no external reference to protect.
 
 ## What it adds to the dnd5e system
 
@@ -88,12 +104,16 @@ To install this module manually:
 
 ## Usage Instructions
 
-1. Once activated, a new tab named 'Magic Item' will be available for items of type 'weapon', 'equipment', 'consumable', 'tool', 'backpack' and 'feat'.
+1. Once activated, a new tab named 'Magic Item' will be available on the item sheets of the running system: on dnd5e for
+   'weapon', 'equipment', 'consumable', 'tool', 'backpack' and 'feat', on Black Flag for its own item types, and on PF2e
+   for weapons, armor, consumables, equipment and the other physical types.
 2. In this tab, you can drag spells from a compendium and configure its consumption which will be subtracted from the total number of charges each time the spell is used.
 3. It is also possible to configure the max number of charges, if they can be can be recharged and when, and if the item will be destroyed when the charges reach 0.
 
-Every dropped spell becomes a native `cast` activity, so the item can also be used from the Activities tab of the sheet,
-and the charges are the native item uses (`system.uses`) recharged by the core dnd5e recovery cycle.
+On dnd5e and Black Flag every dropped spell becomes a native `cast` activity, so the item can also be used from the
+Activities tab of the sheet, and the charges are the native item uses (`system.uses`) recharged by the system recovery
+cycle. On PF2e the spell is embedded in the consumable (`system.spell`) and the charges are `system.uses`, exactly like a
+native scroll or wand.
 
 <div align="center">
 
@@ -223,19 +243,29 @@ All information about the API and the sheet integration can be found in [API](./
 
 ## Compatibility
 
-The module targets Foundry VTT 14 and dnd5e 6.x and supports two sheet families only:
+The module targets Foundry VTT 14 and the following game systems:
+
+| **System**                                                   | **Compatibility** | **Additional information**                                                                                                                          |
+| ------------------------------------------------------------ | :---------------: | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [dnd5e](https://foundryvtt.com/packages/dnd5e) 6.x           |        ✔️         | Verified with dnd5e 6.1.2. Native item and actor sheets plus Tidy 5e Sheets.                                                                        |
+| [Black Flag](https://foundryvtt.com/packages/black-flag) 3.x |        ✔️         | Verified against Black Flag 3.0.079 sources. Same activity engine as dnd5e 6, so the tab behaves the same; no `mgc` property and no spellbook hook. |
+| [Pathfinder 2e](https://foundryvtt.com/packages/pf2e) 8.x    |        ✔️         | Verified against PF2e 8.7.2 sources. Entries map onto the native embedded spell of a consumable and onto `system.uses`.                             |
+
+Sheet families:
 
 | **Sheet**                                                                              | **Compatibility** | **Additional information**                                                                           |
 | -------------------------------------------------------------------------------------- | :---------------: | ---------------------------------------------------------------------------------------------------- |
 | Native dnd5e 6 item and actor sheets (`ItemSheet5e`, `ContainerSheet`, `ActorSheet5e`) |        ✔️         | The Magic Item tab is injected as an ApplicationV2 sheet part.                                       |
 | [Tidy 5e Sheets](https://github.com/kgar/foundry-vtt-tidy-5e-sheets/)                  |        ✔️         | Item tab registered through `registerItemTab` and `models.HandlebarsTab`; verified with Tidy 15.2.0. |
+| Native Black Flag item sheets                                                          |        ✔️         | ApplicationV2 part registered on the Black Flag item sheet classes.                                  |
+| Native PF2e item sheet                                                                 |        ✔️         | ApplicationV1 sheet without parts, so the section is appended to the sheet form on every render.     |
 
 Other sheet modules are not supported: third-party rewrites of the dnd5e sheets (for example the Compact
 DnDBeyond-like sheet) are out of scope.
 
 ## Data model
 
-Magic item entries are native dnd5e activities, not module-specific flag arrays:
+On dnd5e and Black Flag, magic item entries are native activities, not module-specific flag arrays:
 
 | Data                                | Location                                                                                                                               |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -256,6 +286,18 @@ lists them without touching activities created by hand in the native Activities 
 
 The bundled compendiums (`Magic Items`, `Magic Items: Item Feats`, `Magic Items: Item Tables`) use the same layout, so
 an imported item already exposes its entries as activities and its charges as native uses.
+
+Pathfinder 2e has no activities, so the same tab writes the native consumable data instead:
+
+| Data             | Location                                                                                                                             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Embedded spell   | `system.spell` of a `consumable` with `category` `scroll`, `wand` or `spell-gem`, plus `flags.magicitems.nativeSpell` (source UUID). |
+| Other entries    | `flags.magicitems.entries`, an array of `{uuid, name, img, kind, level, cost}`.                                                      |
+| Roll table entry | `flags.magicitems.tables`, an array of `{uuid, name, img, usage, cost}`.                                                             |
+| Charges          | `system.uses.max` and `system.uses.value`.                                                                                           |
+
+Recovery profiles, per-entry uses, visibility, scaling and embedded copies have no PF2e equivalent, so the tab hides
+those controls and the item keeps its native behaviour.
 
 # Development
 

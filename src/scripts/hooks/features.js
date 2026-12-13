@@ -1,27 +1,24 @@
 /**
- * Bind the Magic Items runtime to item sheets and to the Tidy 5e Sheets item tab.
+ * Bind the Magic Items runtime to the item sheets and to the system hooks.
  * @module
  */
 
 import { MODULE_ID, MODULE_PATH, translationKey } from "../constants.js";
-import { MagicItem } from "../domain/magic-item.js";
+import { createMagicItem, MagicItem } from "../domain/magic-item.js";
 import { MagicItemTab } from "../features/magic-items/tab.js";
 import { logger } from "../logger.js";
 import { SETTING_KEYS } from "../settings.js";
-
-/** Tidy 5e Sheets API captured when the module announces readiness. */
-let tidyApi;
+import { getSystemProfile } from "../systems/current.js";
 
 /**
  * Register the Magic Item tab on Tidy 5e Sheets item sheets.
  *
- * The sheet part registered by `MagicItemTab` only reaches the dnd5e item sheets, so Tidy item
- * sheets receive the same template through the Tidy API.
+ * Tidy only runs on dnd5e, and the sheet part registered by `MagicItemTab` only reaches the native
+ * dnd5e item sheets, so Tidy item sheets receive the same template through the Tidy API.
  * @returns {void}
  */
 function registerTidyHooks() {
   Hooks.once("tidy5e-sheet.ready", (api) => {
-    tidyApi = api;
     api.registerItemTab(
       new api.models.HandlebarsTab({
         title: game.i18n.localize(translationKey("TabLabel")),
@@ -42,7 +39,7 @@ function registerTidyHooks() {
 
           MagicItemTab.activateListeners({
             section,
-            magicItem: new MagicItem(item),
+            magicItem: createMagicItem(item),
             refresh: () => params.app?.render?.(),
           });
         },
@@ -52,18 +49,7 @@ function registerTidyHooks() {
 }
 
 /**
- * Wire the Magic Item tab of the native dnd5e item sheets.
- * @returns {void}
- */
-function registerSheetHooks() {
-  Hooks.on("renderItemSheet5e", (app, element) => {
-    if (tidyApi?.isTidy5eItemSheet(app)) return;
-    MagicItemTab.onRender(app, element);
-  });
-}
-
-/**
- * Keep the `mgc` property aligned with the magic item flag.
+ * Keep the property the system needs aligned with the magic item flag.
  * @returns {void}
  */
 function registerMagicPropertyHooks() {
@@ -76,19 +62,22 @@ function registerMagicPropertyHooks() {
  * @returns {void}
  */
 function registerDestructionHooks() {
-  Hooks.on("dnd5e.postUseActivity", (activity) => {
+  const hook = getSystemProfile()?.hooks.afterUse;
+  if (!hook) return;
+
+  Hooks.on(hook, (activity) => {
     const item = activity?.item;
     if (!item?.actor) return;
 
     // Cast activities run through the cached spell, which links back to the owning item.
-    const cached = Boolean(item.getFlag("dnd5e", "cachedFor"));
-    const owner = cached ? item.system?.linkedActivity?.item : item;
+    const linked = item.system?.linkedActivity;
+    const owner = linked?.item ?? item;
     if (!owner) return;
 
-    const magicItem = new MagicItem(owner);
+    const magicItem = createMagicItem(owner);
     if (!magicItem.enabled) return;
 
-    const source = cached ? item.system.linkedActivity : activity;
+    const source = linked ?? activity;
     const targets = source?.consumption?.targets ?? [];
     if (!Array.from(targets).some((target) => target.type === "itemUses")) return;
 
@@ -123,7 +112,10 @@ function filterSpellbook(spellbook) {
  * @returns {void}
  */
 function registerSpellbookHooks() {
-  Hooks.on("dnd5e.prepareSheetContext", (sheet, _partId, context) => {
+  const hook = getSystemProfile()?.hooks.spellbook;
+  if (!hook) return;
+
+  Hooks.on(hook, (sheet, _partId, context) => {
     if (sheet.document?.documentName !== "Actor") return;
     if (context?.spellbook) filterSpellbook(context.spellbook);
   });
@@ -137,7 +129,7 @@ function registerEmbeddedHooks() {
   Hooks.on("createItem", (item) => {
     if (!game.user?.isGM) return;
     if (!item.flags?.[MODULE_ID]?.enabled) return;
-    new MagicItem(item)
+    createMagicItem(item)
       .materializeEmbedded()
       .then((created) => {
         if (created) logger.info(`Materialized ${created} embedded reference(s) for ${item.name}.`);
@@ -179,11 +171,21 @@ function registerOrphanHooks() {
  * @returns {void}
  */
 export function registerFeatureHooks() {
-  registerTidyHooks();
-  registerSheetHooks();
-  registerMagicPropertyHooks();
+  const profile = getSystemProfile();
+  if (!profile) return;
+
+  if (profile.id === "dnd5e") {
+    registerTidyHooks();
+    registerMagicPropertyHooks();
+  }
+
   registerDestructionHooks();
   registerSpellbookHooks();
-  registerEmbeddedHooks();
-  registerOrphanHooks();
+
+  // Embedded copies and their snapshots are how the activity engine keeps an item self-contained;
+  // PF2e stores the spell inside the item, so it needs neither.
+  if (profile.engine === "activities") {
+    registerEmbeddedHooks();
+    registerOrphanHooks();
+  }
 }

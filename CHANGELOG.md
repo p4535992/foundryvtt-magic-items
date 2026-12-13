@@ -1,3 +1,19 @@
+## [Unreleased]
+
+### Added
+
+- System profile seam (`src/scripts/systems/`): `dnd5e`, `black-flag` and `pf2e` profiles declare the supported item types, the options of the tab, the sheet classes, the hooks and the spell-level reader, so the magic item logic keeps one code path and branches only on the profile `engine`.
+- `createMagicItem()` factory: dnd5e and Black Flag share `MagicItem` (same activity engine), PF2e gets `Pf2eMagicItem`, which maps the entries on the native consumable data (`system.spell` for scrolls, wands and spell gems, `system.uses` for the charges) and stores the remaining references in `flags.magicitems`.
+- Black Flag support: the tab is registered as an ApplicationV2 part on the Black Flag item sheets, the part context comes from a one-time wrap of `BaseItemSheet.prototype._preparePartContext` (Black Flag has no part-context hook) and the destruction check runs on `blackFlag.postActivateActivity`.
+- PF2e support: `Pf2eMagicItemTab` appends the same template to the ApplicationV1 PF2e item sheet, and the template hides the recovery and detach controls the system cannot honour.
+- `SheetSave` localization key for the entry options dialog.
+
+### Changed
+
+- `module.json` declares `black-flag` and `pf2e` next to `dnd5e` in `relationships.systems`, so the module can be enabled on the three systems.
+- The runtime hooks follow the profile: Tidy 5e Sheets and the `mgc` alignment are registered only on dnd5e, and the embedded-copy hooks only on the activity engine.
+- The API, the actor wrapper and the tab resolve their configuration object through `createMagicItem()`, so `ModuleApi#item()`, `actor()` and `items()` work on every supported system.
+
 ## [14.0.0] - 2026-12-12
 
 ### Added

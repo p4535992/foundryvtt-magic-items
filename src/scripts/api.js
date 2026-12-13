@@ -7,7 +7,7 @@
 
 import { getModuleVersion, MODULE_ID, MODULE_TITLE } from "./constants.js";
 import { ActorMagicItems } from "./domain/actor-magic-items.js";
-import { MagicItem } from "./domain/magic-item.js";
+import { createMagicItem, MagicItem } from "./domain/magic-item.js";
 import { moduleSocket } from "./socket/module-socket.js";
 
 /**
@@ -152,14 +152,14 @@ export class ModuleApi {
    */
   async item(target) {
     await this.#whenReady;
-    if (target?.documentName === "Item" || target?.system?.activities) return new MagicItem(target);
+    if (target?.documentName === "Item" || MagicItem.supports(target)) return createMagicItem(target);
 
     if (typeof target === "string") {
       const document = await fromUuid(target);
       if (document?.documentName !== "Item") {
         throw new TypeError(`The UUID ${target} does not resolve to an item.`);
       }
-      return new MagicItem(document);
+      return createMagicItem(document);
     }
 
     if (target?.actor) {
@@ -167,7 +167,7 @@ export class ModuleApi {
       const reference = target.id ?? target.name;
       const document = Array.from(actor.items ?? []).find((item) => item.id === reference || item.name === reference);
       if (!document) throw new TypeError(`The actor ${actor.name} has no item named ${reference}.`);
-      return new MagicItem(document);
+      return createMagicItem(document);
     }
 
     throw new TypeError("The magic item reference must be an item document, a UUID or an actor reference.");
@@ -193,7 +193,7 @@ export class ModuleApi {
     await this.#whenReady;
     return Array.from(globalThis.game?.items ?? [])
       .filter((item) => MagicItem.supports(item))
-      .map((item) => new MagicItem(item));
+      .map((item) => createMagicItem(item));
   }
 
   /**

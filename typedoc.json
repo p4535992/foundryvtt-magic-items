@@ -1,15 +1,15 @@
 {
-  "entryPoints": ["src", "build", "vite.config.js", "eslint.config.js", "tests/*.test.js"],
+  "entryPoints": ["src", "build", "vite.config.js", "eslint.config.js"],
   "entryPointStrategy": "expand",
-  "tsconfig": "jsconfig.json",
+  "tsconfig": "jsconfig.typedoc.json",
   "out": ".generated/reference",
-  "name": "Module developer reference",
+  "name": "Magic Items developer reference",
   "readme": "wiki/api.md",
   "githubPages": false,
   "treatWarningsAsErrors": true,
   "disableSources": true,
   "validation": {
-    "notDocumented": false
+    "notDocumented": true
   },
   "requiredToBeDocumented": ["Class", "Function", "Method", "Accessor"]
 }

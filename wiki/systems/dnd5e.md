@@ -5,6 +5,40 @@ documents, how to build an item, and what to check when a control does not behav
 
 Verified with dnd5e 6.1.2 on Foundry 14.371, with and without Tidy 5e Sheets 15.2.0.
 
+## What it adds to the dnd5e system
+
+dnd5e 6 can already cast spells and use feats from an item: a `cast` activity with an `itemUses` consumption
+target and the `mgc` property are enough. What the system does not provide is a place to build and review that
+setup. The module adds that authoring layer and stores every value in the native documents, so nothing is
+duplicated in a parallel format:
+
+| Base dnd5e 6                                                                                                                  | With Magic Items                                                                                                                           |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Every spell needs a hand-made `cast` activity with `spell.uuid`, `spell.spellbook` and its own `itemUses` consumption target. | Drag the spell from any compendium into the Magic Item tab: the activity, its consumption and the `mgc` property are created for you.      |
+| Feats are separate items; reusing one on an item means cloning its activities by hand.                                        | Drop the feat: its activities are copied onto the item with the charge cost, and the original feat is left untouched.                      |
+| Charges are edited in the Details tab, away from the activities that spend them.                                              | Max charges, recovery period/type/formula and the remaining charges with `+`/`-` sit next to the entry list.                               |
+| Reading the charge cost of an entry means opening each activity sheet.                                                        | The entry list shows the cost of every spell, feat and table, and edits it inline.                                                         |
+| `uses.autoDestroy` destroys the item on the last use, without any check or message.                                           | Three destruction modes (always, `1` on a d20, custom DC), a custom chat flavor and a chat announcement, still quantity-aware.             |
+| Roll tables are standalone documents; nothing links them to an item or to its charges.                                        | Table entries with three usage modes (as spell, as feat, at use): the module draws the table, uses the drawn items and spends the charges. |
+| The `spellbook` flag lives inside the cast activity sheet.                                                                    | One click on the entry decides whether the spell is listed in the actor "Additional Spells" section.                                       |
+| `activity.visibility` can hide an activity, but there is no "requires equipped" requirement.                                  | Per-entry visibility: equipped, identified, attuned and magical, all applied to the actor spellbook.                                       |
+| A single activity can be limited only through the `uses` block of its own sheet.                                              | Each entry can carry its own limited uses (e.g. `1` per day) next to the shared item charges.                                              |
+| Attack and save overrides live in the cast activity sheet, as raw formulas.                                                   | The entry options dialog sets the spellcasting ability, the attack bonus, the save DC and the override flag.                               |
+| Consuming extra resources to upcast is a checkbox buried in the activity consumption.                                         | One select marks the entry as scaling with the cast level, next to its charge cost.                                                        |
+| A `spell.uuid` breaks as soon as the compendium it points at is missing.                                                      | Any entry can embed a copy of its document in the item, so the item travels without the compendium it was built from.                      |
+| No ready-made content.                                                                                                        | Three compendiums (28 items, 6 feats, 2 roll tables) already wired this way.                                                               |
+Beyond the tab:
+
+- The same tab is injected into `ItemSheet5e` and `ContainerSheet` as a native sheet part, and registered on
+  Tidy 5e Sheets item sheets through its API, from a single shared context.
+- The `mgc` property is kept in sync with the magic item flag, so dnd5e's own `magicAvailable` check keeps the
+  entries usable and listed.
+- Destruction is triggered by the native `dnd5e.postUseActivity` hook, so it also fires when an activity is used
+  from the Activities tab or from a macro.
+- `ModuleApi` exposes `getStatus()`, `open()` and `openSettings()` to other modules, plus `item()`, `actor()`
+  and `items()` to drive every entry operation from JavaScript; the only settings left are
+  "Hide Settings Tab From Players" and debug logging.
+
 ## What the module adds
 
 dnd5e 6 can already cast a spell from an item: a `cast` activity with an `itemUses` consumption target is

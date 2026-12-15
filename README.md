@@ -14,8 +14,6 @@
 
 ![GitHub all releases](https://img.shields.io/github/downloads/p4535992/foundryvtt-magic-items-dnd5e/total?style=for-the-badge)
 
-[![Translation status](https://hosted.weblate.org/widget/magic-items/287x66-grey.png)](https://hosted.weblate.org/engage/magic-items/)
-
 [![JavaScript](https://img.shields.io/badge/source-JavaScript-f7df1e)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
 [![Foundry VTT](https://img.shields.io/badge/Foundry_VTT-v14_target-orange)](https://foundryvtt.com/api/v14/)
 [![Vite](https://img.shields.io/badge/build-Vite-646cff)](https://vite.dev/guide/)

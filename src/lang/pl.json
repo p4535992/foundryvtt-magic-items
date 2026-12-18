@@ -1,5 +1,5 @@
 {
-  "__MODULE_ID__": {
+  "magicitems": {
     "SettingIdentifiedOnlyHint": "Pokaż Moce magiczne tylko dla zidentyfikowanych przedmiotów",
     "SettingHideFromPlayersHint": "Ukrywa zakładkę \"Magiczne przedmioty\" dla graczy",
     "SheetActivation": "Opcje aktywacji",

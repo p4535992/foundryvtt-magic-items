@@ -1,5 +1,5 @@
 {
-  "__MODULE_ID__": {
+  "magicitems": {
     "SettingIdentifiedOnly": "Nur identifizierte Gegenstände",
     "SettingIdentifiedOnlyHint": "Zeigt magische Eigenschaften nur für identifizierte Gegenstände an",
     "SettingHideFromPlayers": "Einstellungs-Tab für Spieler verstecken",

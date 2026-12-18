@@ -1,5 +1,5 @@
 {
-  "__MODULE_ID__": {
+  "magicitems": {
     "SettingIdentifiedOnly": "Pouze identifikované",
     "SettingIdentifiedOnlyHint": "Zobraz Kouzelné schopnosti pouze pro identifikované předměty",
     "SettingHideFromPlayers": "Schovat Panel Nastavení Hráčům",

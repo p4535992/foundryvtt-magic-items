@@ -1,5 +1,5 @@
 {
-  "__MODULE_ID__": {
+  "magicitems": {
     "SummoningDialogTitle": "召唤选项",
     "SettingScaleSpellDamageHint": "在开启此设定的情况下，部分法术（如 酸液飞溅）的伤害值会随角色等级而提升",
     "RechargeTypeFullText": "重置至最大充能次数",

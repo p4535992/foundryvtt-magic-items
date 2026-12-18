@@ -1,5 +1,5 @@
 {
-  "__MODULE_ID__": {
+  "magicitems": {
     "SettingHideFromPlayersHint": "プレイヤーに魔法のアイテムの設定タブを隠します",
     "SettingDebug": "デバッグを有効化",
     "SettingScaleSpellDamage": "レベルに応じた呪文のダメージ増加",

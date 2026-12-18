@@ -1,5 +1,5 @@
 {
-  "__MODULE_ID__": {
+  "magicitems": {
     "SettingTabNames": "Магические предметы",
     "SettingIdentifiedOnly": "Только опознанные",
     "SettingHideFromPlayersHint": "Скрывать вкладку с настройками магических предметов от игроков",

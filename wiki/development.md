@@ -20,7 +20,7 @@ npm install
 | `src/module.js`          | Runtime entry point loaded by Foundry.                                        |
 | `src/module.json`        | Module manifest; its `id` and `version` drive the build and the package name. |
 | `src/scripts/`           | Flat JavaScript sources, hooks, applications, socket and domain model.        |
-| `src/lang/`              | Localization files; the build replaces the `__MODULE_ID__` root namespace.    |
+| `src/lang/`              | Localization files with the `magicitems` root from the manifest.              |
 | `src/templates/`         | Handlebars templates copied into the distribution.                            |
 | `src/styles/module.scss` | Single stylesheet entry compiled to `styles/module.css`.                      |
 | `src/assets/`            | Icons and the bundled Babele compendium translations.                         |

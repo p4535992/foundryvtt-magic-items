@@ -1,5 +1,5 @@
 {
-  "__MODULE_ID__": {
+  "magicitems": {
     "SettingIdentifiedOnly": "Seulement identifié",
     "SettingIdentifiedOnlyHint": "Ne montrer les pouvoirs magiques que pour les objets identifiés",
     "SettingHideFromPlayers": "Cacher l\u0027onglet Paramètres aux joueurs",

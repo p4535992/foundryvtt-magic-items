@@ -1,5 +1,5 @@
 {
-  "__MODULE_ID__": {
+  "magicitems": {
     "SettingIdentifiedOnly": "식별시 활성화",
     "SettingIdentifiedOnlyHint": "식별된 아이템에 대해서만 마법의 힘을 표시한다.",
     "SettingHideFromPlayers": "플레이어에게 설정 탭 숨김",

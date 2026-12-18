@@ -1,5 +1,5 @@
 {
-  "__MODULE_ID__": {
+  "magicitems": {
     "SettingTabNames": "Magic Items",
     "SettingIdentifiedOnly": "Only identified",
     "SettingIdentifiedOnlyHint": "Show Magic powers only for identified items",

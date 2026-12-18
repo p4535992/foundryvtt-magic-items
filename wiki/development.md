@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Node.js `>=24.14.1 <25` and npm `11.9.0`, as declared in `package.json`.
+- The Node.js version pinned in `.nvmrc` and the npm version in the `packageManager` field of `package.json`.
 - A local Foundry VTT installation for `npm run link`, `npm run hot` and `npm run foundry`.
 
 ## Install dependencies

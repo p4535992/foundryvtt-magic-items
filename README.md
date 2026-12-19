@@ -27,7 +27,7 @@ wands, which will be automatically inherited from the character who owns the ite
 
 ---
 
-An official continuation of [Magic Items](https://gitlab.com/riccisi/foundryvtt-magic-items/) and  [Magic Items 2]([https://gitlab.com/riccisi/foundryvtt-magic-items/](https://github.com/PwQt/magic-items-2).
+An official continuation of [Magic Items](https://gitlab.com/riccisi/foundryvtt-magic-items/) and  [Magic Items 2](https://github.com/PwQt/magic-items-2).
 
 If you have an issue that requires quick contact, I've created a [Discord](https://discord.gg/58s7xnNC4j) community.
 

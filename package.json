@@ -60,7 +60,7 @@
     "eslint": "10.15.0",
     "globals": "17.14.0",
     "lint-staged": "17.7.0",
-    "prettier": "3.8.3",
+    "prettier": "3.10.3",
     "sass": "1.99.0",
     "typedoc": "0.28.15",
     "typescript": "5.9.3",

@@ -1,4 +1,4 @@
-# FoundryVTT - Magic Items (or Magic Items 3)
+# Magic Items (aka Magic Items 3)
 
 ![GitHub issues](https://img.shields.io/github/issues-raw/p4535992/foundryvtt-magic-items-dnd5e?style=for-the-badge)
 
@@ -27,7 +27,7 @@ wands, which will be automatically inherited from the character who owns the ite
 
 ---
 
-An official continuation of [Magic Items](https://gitlab.com/riccisi/foundryvtt-magic-items/).
+An official continuation of [Magic Items](https://gitlab.com/riccisi/foundryvtt-magic-items/) and  [Magic Items 2]([https://gitlab.com/riccisi/foundryvtt-magic-items/](https://github.com/PwQt/magic-items-2).
 
 If you have an issue that requires quick contact, I've created a [Discord](https://discord.gg/58s7xnNC4j) community.
 

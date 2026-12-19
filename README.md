@@ -1,4 +1,4 @@
-# FoundryVTT - Magic Items
+# FoundryVTT - Magic Items (or Magic Items 3)
 
 ![GitHub issues](https://img.shields.io/github/issues-raw/p4535992/foundryvtt-magic-items-dnd5e?style=for-the-badge)
 

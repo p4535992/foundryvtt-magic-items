@@ -27,7 +27,7 @@ wands, which will be automatically inherited from the character who owns the ite
 
 ---
 
-An official continuation of [Magic Items](https://gitlab.com/riccisi/foundryvtt-magic-items/) and  [Magic Items 2](https://github.com/PwQt/magic-items-2).
+An official continuation of [Magic Items](https://gitlab.com/riccisi/foundryvtt-magic-items/) and [Magic Items 2](https://github.com/PwQt/magic-items-2).
 
 If you have an issue that requires quick contact, I've created a [Discord](https://discord.gg/58s7xnNC4j) community.
 
@@ -62,12 +62,12 @@ It's always easiest to install modules from the in game add-on browser.
 
 To install this module manually:
 
-1.  Inside the Foundry "Configuration and Setup" screen, click "Add-on Modules"
-2.  Click "Install Module"
-3.  In the "Manifest URL" field, paste the following url:
-    `https://github.com/p4535992/foundryvtt-magic-items-dnd5e/releases/latest/download/module.json`
-4.  Click 'Install' and wait for installation to complete
-5.  Don't forget to enable the module in game using the "Manage Module" button
+1. Inside the Foundry "Configuration and Setup" screen, click "Add-on Modules"
+2. Click "Install Module"
+3. In the "Manifest URL" field, paste the following url:
+   `https://github.com/p4535992/foundryvtt-magic-items/releases/latest/download/module.json`
+4. Click 'Install' and wait for installation to complete
+5. Don't forget to enable the module in game using the "Manage Module" button
 
 ## Usage Instructions
 

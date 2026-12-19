@@ -165,8 +165,7 @@ so `system.magicAvailable` stays true and dnd5e keeps the spell usable and liste
 Every entry stores a snapshot of its document when it is created and when it is re-linked. When the item is
 imported into a world without the compendium it was built from, `createItem` recreates the snapshot in the
 `Magic Items: Embedded` world folder and repoints the entry, so the item travels on its own. Deleting a spell
-or a table used by a magic item also stores a copy in the item; the world setting **Keep a copy of deleted
-references** turns that off.
+or a table used by a magic item also stores a copy in the item; the world setting **Keep a copy of deleted references** turns that off.
 
 ## Settings
 

@@ -27,6 +27,7 @@ duplicated in a parallel format:
 | Consuming extra resources to upcast is a checkbox buried in the activity consumption.                                         | One select marks the entry as scaling with the cast level, next to its charge cost.                                                        |
 | A `spell.uuid` breaks as soon as the compendium it points at is missing.                                                      | Any entry can embed a copy of its document in the item, so the item travels without the compendium it was built from.                      |
 | No ready-made content.                                                                                                        | Three compendiums (28 items, 6 feats, 2 roll tables) already wired this way.                                                               |
+
 Beyond the tab:
 
 - The same tab is injected into `ItemSheet5e` and `ContainerSheet` as a native sheet part, and registered on
@@ -165,7 +166,8 @@ so `system.magicAvailable` stays true and dnd5e keeps the spell usable and liste
 Every entry stores a snapshot of its document when it is created and when it is re-linked. When the item is
 imported into a world without the compendium it was built from, `createItem` recreates the snapshot in the
 `Magic Items: Embedded` world folder and repoints the entry, so the item travels on its own. Deleting a spell
-or a table used by a magic item also stores a copy in the item; the world setting **Keep a copy of deleted references** turns that off.
+or a table used by a magic item also stores a copy in the item; the world setting **Keep a copy of deleted
+references** turns that off.
 
 ## Settings
 

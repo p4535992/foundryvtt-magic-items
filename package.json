@@ -1,6 +1,6 @@
 {
   "name": "magicitems",
-  "version": "14.0.0",
+  "version": "14.0.1",
   "description": "Module that adds the ability to create magical items with spells or feats that belong to the item itself, such as staffs or magic wands, which will be automatically inherited from the character who owns the item.",
   "private": true,
   "type": "module",
@@ -15,11 +15,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/p4535992/foundryvtt-magic-items-dnd5e.git"
+    "url": "git+https://github.com/p4535992/foundryvtt-magic-items.git"
   },
-  "homepage": "https://github.com/p4535992/foundryvtt-magic-items-dnd5e#readme",
+  "homepage": "https://github.com/p4535992/foundryvtt-magic-items#readme",
   "bugs": {
-    "url": "https://github.com/p4535992/foundryvtt-magic-items-dnd5e/issues"
+    "url": "https://github.com/p4535992/foundryvtt-magic-items/issues"
   },
   "engines": {
     "node": ">=24.14.1 <25"

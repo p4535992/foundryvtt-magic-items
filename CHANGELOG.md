@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [14.0.1] - 2026-12-19
+
 ### Added
 
 - System profile seam (`src/scripts/systems/`): `dnd5e`, `black-flag` and `pf2e` profiles declare the supported item types, the options of the tab, the sheet classes, the hooks and the spell-level reader, so the magic item logic keeps one code path and branches only on the profile `engine`.
@@ -17,6 +19,8 @@
 - The `SheetEnabledHint` and `SheetDisabledNotice` strings no longer name dnd5e, because the tab is also offered on Black Flag and PF2e.
 
 ### Fixed
+
+- Package only runtime files from `src/` and compiled packs. Keep the wiki, tests and repository documents out of the module ZIP.
 
 - Using a stored PF2e entry that points to a compendium document no longer throws: PF2e refuses to build a chat card for an item no actor owns, so the entry posts its description with the owning actor as speaker.
 - Magic item entries now work on Black Flag: the system names the "spend one use of this item" consumption target `item` (dnd5e calls it `itemUses`), keeps the Cast data model in `system.spell` with `circle` and numeric `challenge` values, and has no `Item#createActivity`, `Item#updateActivity`, `Item#deleteActivity` or `Activity#use`, so creation, updates, deletion, activation and the destruction hook now go through the system profile.

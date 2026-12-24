@@ -1,5 +1,8 @@
 # Magic Items (aka Magic Items 3)
 
+> [!NOTE]
+> Please [report any issues or feature requests here](https://github.com/p4535992/foundryvtt-magic-items/issues)!
+
 ![GitHub issues](https://img.shields.io/github/issues-raw/p4535992/foundryvtt-magic-items-dnd5e?style=for-the-badge)
 
 ![Latest Release Download Count](https://img.shields.io/github/downloads/p4535992/foundryvtt-magic-items-dnd5e/latest/module.zip?color=2b82fc&label=DOWNLOADS&style=for-the-badge)
